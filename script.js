@@ -358,6 +358,13 @@ const engine = {
     syncSeconds: 0,
     completed: false
   },
+  levelTwo: {
+    introductionOpen: false,
+    active: false,
+    objectiveSeconds: { C: 0, D: 0, E: 0 },
+    requiredSeconds: 3,
+    tempoShiftElapsed: 0
+  },
   confirmFlashUntil: 0
 };
 
@@ -441,6 +448,17 @@ function startLevel(level) {
   engine.tutorial.step = 0;
   engine.tutorial.syncSeconds = 0;
   engine.tutorial.completed = false;
+  engine.levelTwo.introductionOpen = engine.activeLevel === 2;
+  engine.levelTwo.active = engine.activeLevel === 2;
+  engine.levelTwo.objectiveSeconds = { C: 0, D: 0, E: 0 };
+  engine.levelTwo.tempoShiftElapsed = 0;
+  if (engine.activeLevel === 2) {
+    engine.spotlight.rotationSpeed = 0.42;
+    engine.spotlight.halfAngle = 0.32;
+  } else {
+    engine.spotlight.rotationSpeed = 0.28;
+    engine.spotlight.halfAngle = 0.38;
+  }
   engine.pendulumWeight.reset();
   engine.pendulumWeight.setTarget(METRONOME_RAIL.center);
   engine.collisionCooldown = 0;
@@ -460,10 +478,20 @@ function startLevel(level) {
   }
   for (const surge of engine.surges) surge.reset();
   showTutorialStep();
+  showLevelTwoIntroduction();
   document.getElementById("currentLevel").textContent = String(engine.activeLevel);
   document.getElementById("voltageWarning").textContent =
     engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL // TUTORIAL";
   setGameState(GAME_STATE.PLAYING);
+}
+
+function showLevelTwoIntroduction() {
+  const introduction = document.getElementById("levelIntroduction");
+  const objectives = document.getElementById("levelObjectives");
+  if (!introduction || !objectives) return;
+  const active = engine.activeLevel === 2;
+  introduction.hidden = !(active && engine.levelTwo.introductionOpen);
+  objectives.hidden = !(active && !engine.levelTwo.introductionOpen);
 }
 
 function pauseOrResume() {
@@ -517,6 +545,16 @@ function showTutorialStep() {
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
+  if (engine.activeLevel === 2 && engine.levelTwo.active) {
+    engine.levelTwo.tempoShiftElapsed += deltaTime;
+    const shift = Math.round(Math.sin(engine.levelTwo.tempoShiftElapsed * 0.22) * 4);
+    const levelTwoTargets = { C: 128 + shift, D: 144 - shift, E: 154 };
+    for (const platform of engine.platforms) {
+      if (platform.id === "p3") platform.targetTempo = levelTwoTargets.C;
+      if (platform.id === "p4") platform.targetTempo = levelTwoTargets.D;
+      if (platform.id === "p5") platform.targetTempo = levelTwoTargets.E;
+    }
+  }
   engine.collisionCooldown = Math.max(0, engine.collisionCooldown - deltaTime);
   engine.collisionRecovery = Math.max(0, engine.collisionRecovery - deltaTime);
   engine.spotlight.update(deltaTime);
@@ -588,6 +626,43 @@ function update(deltaTime) {
     showTutorialStep();
   }
 
+  if (engine.activeLevel === 2 && engine.levelTwo.active && !engine.levelTwo.introductionOpen) {
+    const required = ["C", "D", "E"];
+    for (const platformLetter of required) {
+      const platform = engine.platforms.find((item) => item.label === platformLetter);
+      if (platform && platform.matchStatus === "SYNCHRONIZED") {
+        engine.levelTwo.objectiveSeconds[platformLetter] = Math.min(
+          engine.levelTwo.requiredSeconds,
+          engine.levelTwo.objectiveSeconds[platformLetter] + deltaTime
+        );
+      } else {
+        engine.levelTwo.objectiveSeconds[platformLetter] = Math.max(
+          0,
+          engine.levelTwo.objectiveSeconds[platformLetter] - deltaTime * 0.35
+        );
+      }
+    }
+    updateLevelTwoObjectives();
+    if (required.every((letter) =>
+      engine.levelTwo.objectiveSeconds[letter] >= engine.levelTwo.requiredSeconds
+    )) {
+      engine.levelTwo.active = false;
+      document.getElementById("levelCompleteMessage").textContent =
+        "Level 2 finale complete. All conduit platforms synchronized.";
+      setGameState(GAME_STATE.LEVEL_COMPLETE);
+    }
+  }
+
+}
+
+function updateLevelTwoObjectives() {
+  for (const letter of ["C", "D", "E"]) {
+    const element = document.getElementById(`objectivePlatform${letter}`);
+    if (element) {
+      element.textContent =
+        `Platform ${letter}: ${engine.levelTwo.objectiveSeconds[letter].toFixed(1)} / ${engine.levelTwo.requiredSeconds.toFixed(1)}s`;
+    }
+  }
 }
 
 function completeLevel1Tutorial() {
@@ -1390,6 +1465,13 @@ document.getElementById("tutorialNext").addEventListener("click", () => {
   if (engine.activeLevel !== 1 || !engine.tutorial.active) return;
   engine.tutorial.step = Math.min(tutorialSteps.length - 1, engine.tutorial.step + 1);
   showTutorialStep();
+});
+
+document.getElementById("startLevel2").addEventListener("click", () => {
+  if (engine.activeLevel !== 2) return;
+  engine.levelTwo.introductionOpen = false;
+  engine.levelTwo.active = true;
+  showLevelTwoIntroduction();
 });
 
 document.getElementById("pauseButton").addEventListener("click", pauseOrResume);
