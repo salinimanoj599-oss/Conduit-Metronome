@@ -164,7 +164,7 @@ function drawSubstation(time) {
   drawRelayTrench(time);
   drawConduit(time);
   drawPlatforms();
-  drawPendulumPlaceholder();
+  drawMetronomeAssemblies(time);
   drawSpotlight(time);
   drawGlowEffects(time);
   drawCanvasHud();
@@ -380,21 +380,195 @@ function drawPlatforms() {
   }
 }
 
-function drawPendulumPlaceholder() {
-  const x = engine.pointer.x;
-  const y = 480;
+function drawMetronomeAssemblies(time) {
+  drawMetronomeAssembly(800, 510, 780, time);
+  drawAuxiliaryMetronome(1325, 575, 210, time);
+}
+
+function drawMetronomeAssembly(centerX, centerY, width, time) {
+  const left = centerX - width / 2;
+  const right = centerX + width / 2;
+  const trackLeft = left + 90;
+  const trackRight = right - 90;
+  const weightX = Math.max(trackLeft, Math.min(trackRight, engine.pointer.x));
+  const pulse = (time * 0.00045) % 1;
+  const atCenter = Math.abs(weightX - centerX) < 28;
+  const atLeft = weightX <= trackLeft + 8;
+  const atRight = weightX >= trackRight - 8;
+
   context.save();
-  context.strokeStyle = "rgba(153,170,176,.7)";
+
+  context.fillStyle = "#11191f";
+  context.fillRect(left - 25, centerY - 10, width + 50, 50);
+  context.fillStyle = "#53666d";
+  context.fillRect(left - 18, centerY - 20, width + 36, 18);
+  context.strokeStyle = "rgba(180,198,204,.5)";
+  context.lineWidth = 3;
+  context.strokeRect(left - 18, centerY - 20, width + 36, 18);
+
+  context.fillStyle = "#263941";
+  context.fillRect(left - 38, centerY - 34, 38, 78);
+  context.fillRect(right, centerY - 34, 38, 78);
+  context.strokeStyle = "#91a6ad";
+  context.strokeRect(left - 38, centerY - 34, 38, 78);
+  context.strokeRect(right, centerY - 34, 38, 78);
+
+  context.fillStyle = "#091116";
+  context.fillRect(trackLeft - 12, centerY + 8, trackRight - trackLeft + 24, 18);
+  context.strokeStyle = "#778991";
+  context.strokeRect(trackLeft - 12, centerY + 8, trackRight - trackLeft + 24, 18);
+
+  context.strokeStyle = "rgba(105,239,255,.28)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(trackLeft, centerY + 17);
+  context.lineTo(trackRight, centerY + 17);
+  context.stroke();
+
+  for (let x = trackLeft; x <= trackRight; x += 52) {
+    context.fillStyle = x === centerX ? "#69efff" : "#71858c";
+    context.fillRect(x - 2, centerY + 3, 4, 28);
+  }
+
+  context.fillStyle = atCenter ? "rgba(105,239,255,.22)" : "rgba(105,239,255,.08)";
+  context.fillRect(centerX - 18, centerY - 2, 36, 38);
+  context.strokeStyle = atCenter ? "#d8fbff" : "#69efff";
+  context.shadowColor = "#69efff";
+  context.shadowBlur = atCenter ? 18 : 8;
+  context.strokeRect(centerX - 18, centerY - 2, 36, 38);
+
+  context.shadowColor = "#69efff";
+  context.shadowBlur = 22 + Math.sin(time * 0.005) * 5;
+  context.strokeStyle = "rgba(105,239,255,.78)";
+  context.lineWidth = 14;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(trackLeft - 8, centerY - 9);
+  context.lineTo(trackRight + 8, centerY - 9);
+  context.stroke();
+  context.strokeStyle = "#168cff";
   context.lineWidth = 5;
   context.beginPath();
-  context.moveTo(800, 180);
-  context.lineTo(x, y);
+  context.moveTo(trackLeft - 8, centerY - 9);
+  context.lineTo(trackRight + 8, centerY - 9);
   context.stroke();
+
+  context.fillStyle = "#d8fbff";
+  context.shadowBlur = 14;
+  const flowX = trackLeft + (trackRight - trackLeft) * pulse;
+  context.beginPath();
+  context.arc(flowX, centerY - 9, 5, 0, Math.PI * 2);
+  context.fill();
+
+  drawMetronomeMount(centerX, centerY - 155);
+
+  const armAngle = (weightX - centerX) / (trackRight - trackLeft) * 0.62;
+  const pivotY = centerY - 118;
+  const weightY = centerY - 42;
+  context.save();
+  context.translate(centerX, pivotY);
+  context.rotate(armAngle);
+  context.strokeStyle = "#9aabb1";
+  context.lineWidth = 9;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(weightX - centerX, weightY - pivotY);
+  context.stroke();
+  context.restore();
+
+  const railWeightY = centerY - 5;
   context.fillStyle = "#ff9b36";
   context.shadowColor = "#ff9b36";
-  context.shadowBlur = 18;
+  context.shadowBlur = atLeft || atRight ? 24 : 12;
+  context.fillRect(weightX - 27, railWeightY - 50, 54, 75);
+  context.strokeStyle = "#ffd09d";
+  context.lineWidth = 3;
+  context.strokeRect(weightX - 27, railWeightY - 50, 54, 75);
+  context.fillStyle = "#263941";
+  context.fillRect(weightX - 10, railWeightY - 34, 20, 43);
+
+  context.shadowBlur = 12;
+  context.fillStyle = atLeft ? "#ff9d3d" : "#69efff";
   context.beginPath();
-  context.arc(x, y, 34, 0, Math.PI * 2);
+  context.arc(trackLeft - 22, centerY - 9, 8, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = atRight ? "#ff9d3d" : "#69efff";
+  context.beginPath();
+  context.arc(trackRight + 22, centerY - 9, 8, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = atCenter ? "#d8fbff" : "#168cff";
+  context.beginPath();
+  context.arc(centerX, centerY - 9, atCenter ? 10 : 7, 0, Math.PI * 2);
+  context.fill();
+
+  context.shadowBlur = 0;
+  context.fillStyle = "rgba(216,251,255,.7)";
+  context.font = "12px Consolas";
+  context.fillText("L LIMIT", trackLeft - 58, centerY + 62);
+  context.fillText("ALIGN", centerX - 24, centerY + 62);
+  context.fillText("R LIMIT", trackRight - 16, centerY + 62);
+  context.restore();
+}
+
+function drawMetronomeMount(pivotX, pivotY) {
+  context.save();
+  context.fillStyle = "#263941";
+  context.strokeStyle = "#91a6ad";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(pivotX - 58, pivotY + 75);
+  context.lineTo(pivotX - 34, pivotY + 18);
+  context.lineTo(pivotX + 34, pivotY + 18);
+  context.lineTo(pivotX + 58, pivotY + 75);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  context.fillStyle = "#11191f";
+  context.beginPath();
+  context.arc(pivotX, pivotY + 18, 27, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#69efff";
+  context.shadowColor = "#69efff";
+  context.shadowBlur = 16;
+  context.beginPath();
+  context.arc(pivotX, pivotY + 18, 9, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawAuxiliaryMetronome(centerX, centerY, width, time) {
+  const left = centerX - width / 2;
+  const right = centerX + width / 2;
+  context.save();
+  context.fillStyle = "#11191f";
+  context.fillRect(left, centerY - 10, width, 30);
+  context.strokeStyle = "#91a6ad";
+  context.lineWidth = 3;
+  context.strokeRect(left, centerY - 10, width, 30);
+  context.fillStyle = "#263941";
+  context.fillRect(centerX - 18, centerY - 66, 36, 58);
+  context.strokeRect(centerX - 18, centerY - 66, 36, 58);
+  context.strokeStyle = "#69efff";
+  context.shadowColor = "#69efff";
+  context.shadowBlur = 12 + Math.sin(time * 0.005) * 4;
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(left + 18, centerY + 5);
+  context.lineTo(right - 18, centerY + 5);
+  context.stroke();
+
+  context.fillStyle = "#ff9d3d";
+  context.beginPath();
+  context.arc(centerX + Math.sin(time * 0.001) * 38, centerY - 3, 8, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#69efff";
+  context.beginPath();
+  context.arc(left - 12, centerY + 5, 7, 0, Math.PI * 2);
+  context.arc(right + 12, centerY + 5, 7, 0, Math.PI * 2);
   context.fill();
   context.restore();
 }
