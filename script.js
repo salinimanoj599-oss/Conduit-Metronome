@@ -34,6 +34,17 @@ const engine = {
   keys: { left: false, right: false, confirm: false }
 };
 
+const environmentParticles = [
+  { x: 260, y: 210, speed: 8, size: 2 },
+  { x: 510, y: 330, speed: 11, size: 3 },
+  { x: 760, y: 160, speed: 7, size: 2 },
+  { x: 1030, y: 280, speed: 10, size: 2 },
+  { x: 1320, y: 190, speed: 8, size: 3 },
+  { x: 1460, y: 410, speed: 12, size: 2 },
+  { x: 920, y: 540, speed: 9, size: 2 },
+  { x: 180, y: 520, speed: 6, size: 3 }
+];
+
 const screens = document.querySelectorAll(".screen");
 
 function resizeCanvas() {
@@ -124,12 +135,18 @@ function update(deltaTime) {
 }
 
 function drawSubstation(time) {
+  drawEnvironmentBackground(time);
+  drawSideWallPanels(time);
+  drawElectricalControlBoxes();
+  drawCableChannels();
+  drawIndustrialWarningSigns(time);
+
   const background = context.createRadialGradient(1180, 420, 20, 1180, 420, 760);
   background.addColorStop(0, "#18343b");
   background.addColorStop(0.38, "#0b2027");
   background.addColorStop(1, "#03070a");
   context.fillStyle = background;
-  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  context.fillRect(280, 110, 1040, 540);
 
   context.save();
   context.translate(1180, 430);
@@ -143,6 +160,7 @@ function drawSubstation(time) {
   }
   context.restore();
 
+  drawEnvironmentForeground(time);
   drawRelayTrench(time);
   drawConduit(time);
   drawPlatforms();
@@ -150,6 +168,141 @@ function drawSubstation(time) {
   drawSpotlight(time);
   drawGlowEffects(time);
   drawCanvasHud();
+}
+
+function drawEnvironmentBackground(time) {
+  const background = context.createRadialGradient(800, 360, 30, 800, 360, 1050);
+  background.addColorStop(0, "#17313a");
+  background.addColorStop(0.45, "#0b1a22");
+  background.addColorStop(1, "#03070a");
+  context.fillStyle = background;
+  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  context.save();
+  context.globalAlpha = 0.16 + Math.sin(time * 0.0012) * 0.025;
+  const ambient = context.createRadialGradient(800, 420, 20, 800, 420, 500);
+  ambient.addColorStop(0, "#168cff");
+  ambient.addColorStop(1, "rgba(22,140,255,0)");
+  context.fillStyle = ambient;
+  context.fillRect(300, 0, 1000, 700);
+  context.restore();
+}
+
+function drawSideWallPanels(time) {
+  context.save();
+  context.fillStyle = "#111920";
+  context.fillRect(0, 90, 280, 610);
+  context.fillRect(1320, 90, 280, 610);
+  context.strokeStyle = "rgba(153,170,176,.22)";
+  context.lineWidth = 3;
+  context.strokeRect(18, 108, 244, 574);
+  context.strokeRect(1338, 108, 244, 574);
+
+  for (let y = 150; y < 650; y += 90) {
+    context.fillStyle = "#1b2931";
+    context.fillRect(38, y, 204, 62);
+    context.strokeRect(38, y, 204, 62);
+    context.fillRect(1358, y, 204, 62);
+    context.strokeRect(1358, y, 204, 62);
+  }
+
+  context.fillStyle = "#263941";
+  for (let x = 55; x < 230; x += 44) {
+    context.fillRect(x, 118, 18, 12);
+    context.fillRect(x + 1303, 118, 18, 12);
+  }
+
+  const flicker = 0.65 + Math.sin(time * 0.009) * 0.18;
+  context.fillStyle = `rgba(255,157,61,${flicker})`;
+  context.shadowColor = "#ff9d3d";
+  context.shadowBlur = 12;
+  context.beginPath();
+  context.arc(230, 128, 5, 0, Math.PI * 2);
+  context.arc(1530, 128, 5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawElectricalControlBoxes() {
+  context.save();
+  context.fillStyle = "#202e35";
+  context.strokeStyle = "#6f858d";
+  context.lineWidth = 3;
+  context.fillRect(72, 318, 150, 210);
+  context.strokeRect(72, 318, 150, 210);
+  context.fillRect(1378, 318, 150, 210);
+  context.strokeRect(1378, 318, 150, 210);
+
+  context.fillStyle = "#69efff";
+  context.shadowColor = "#69efff";
+  context.shadowBlur = 10;
+  for (let i = 0; i < 3; i += 1) {
+    context.fillRect(95, 350 + i * 52, 18, 10);
+    context.fillRect(1401, 350 + i * 52, 18, 10);
+  }
+  context.restore();
+}
+
+function drawCableChannels() {
+  context.save();
+  context.strokeStyle = "#34484f";
+  context.lineWidth = 18;
+  context.beginPath();
+  context.moveTo(0, 610);
+  context.lineTo(280, 610);
+  context.lineTo(280, 660);
+  context.lineTo(1320, 660);
+  context.lineTo(1320, 610);
+  context.lineTo(1600, 610);
+  context.stroke();
+  context.strokeStyle = "rgba(105,239,255,.35)";
+  context.lineWidth = 3;
+  context.setLineDash([18, 14]);
+  context.stroke();
+  context.setLineDash([]);
+  context.restore();
+}
+
+function drawIndustrialWarningSigns(time) {
+  context.save();
+  context.fillStyle = "#d9812f";
+  context.globalAlpha = 0.72 + Math.sin(time * 0.004) * 0.12;
+  context.fillRect(298, 120, 120, 34);
+  context.fillRect(1182, 120, 120, 34);
+  context.fillStyle = "#111";
+  context.font = "bold 14px Consolas";
+  context.fillText("HIGH VOLTAGE", 307, 143);
+  context.fillText("HIGH VOLTAGE", 1191, 143);
+  context.restore();
+}
+
+function drawEnvironmentForeground(time) {
+  for (const particle of environmentParticles) {
+    const drift = (time * particle.speed * 0.001 + particle.y) % 530;
+    const y = 90 + drift;
+    context.save();
+    context.fillStyle = "#69efff";
+    context.shadowColor = "#69efff";
+    context.shadowBlur = 8;
+    context.globalAlpha = 0.35 + (particle.size % 2) * 0.16;
+    context.beginPath();
+    context.arc(particle.x + Math.sin(time * 0.001 + particle.x) * 12, y, particle.size, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
+  context.save();
+  context.strokeStyle = "rgba(22,140,255,.42)";
+  context.lineWidth = 2;
+  context.shadowColor = "#168cff";
+  context.shadowBlur = 8;
+  context.beginPath();
+  context.moveTo(480, 245);
+  context.lineTo(600, 245);
+  context.lineTo(600, 300);
+  context.lineTo(720, 300);
+  context.stroke();
+  context.restore();
 }
 
 function drawRelayTrench(time) {
@@ -189,6 +342,25 @@ function drawConduit(time) {
   context.shadowBlur = 18 + Math.sin(time * 0.004) * 5;
   context.lineWidth = 4;
   context.stroke();
+
+  const pulse = (time * 0.00022) % 1;
+  context.fillStyle = "#d8fbff";
+  context.shadowColor = "#69efff";
+  context.shadowBlur = 16;
+  const pulseX = 350 + (1370 - 350) * pulse;
+  const pulseY = 735 + (250 - 735) * pulse;
+  context.beginPath();
+  context.arc(pulseX, pulseY, 5, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#263941";
+  context.strokeStyle = "#69efff";
+  context.lineWidth = 3;
+  context.shadowBlur = 10;
+  for (const point of [[350, 735], [1370, 250]]) {
+    context.fillRect(point[0] - 16, point[1] - 16, 32, 32);
+    context.strokeRect(point[0] - 16, point[1] - 16, 32, 32);
+  }
   context.restore();
 }
 
