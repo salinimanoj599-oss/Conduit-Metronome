@@ -55,11 +55,17 @@ class PendulumWeight {
 }
 
 class PlatformCadence {
-  constructor(id, label, x, y, period, targetTempo, offset = 0, levelTwoTargetTempo = targetTempo) {
+  constructor(id, label, x, y, period, targetTempo, offset = 0, levelTwoTargetTempo = targetTempo, movement = null) {
     this.id = id;
     this.label = label;
     this.x = x;
     this.y = y;
+    this.startX = x;
+    this.startY = y;
+    this.movement = movement;
+    this.direction = 1;
+    this.previousX = x;
+    this.previousY = y;
     this.period = period;
     this.targetCadence = period;
     this.targetTempo = targetTempo;
@@ -74,6 +80,11 @@ class PlatformCadence {
 
   reset() {
     this.elapsed = this.offset;
+    this.x = this.startX;
+    this.y = this.startY;
+    this.direction = 1;
+    this.previousX = this.x;
+    this.previousY = this.y;
   }
 
   update(deltaTime) {
@@ -85,6 +96,36 @@ class PlatformCadence {
       this.state = "active";
     } else {
       this.state = "inactive";
+    }
+
+    if (this.movement) this.updateMovement(deltaTime);
+  }
+
+  updateMovement(deltaTime) {
+    this.previousX = this.x;
+    this.previousY = this.y;
+    if (this.movement.axis === "x") {
+      this.x += this.direction * this.movement.speed * deltaTime;
+      const min = this.startX + this.movement.min;
+      const max = this.startX + this.movement.max;
+      if (this.x <= min) {
+        this.x = min;
+        this.direction = 1;
+      } else if (this.x >= max) {
+        this.x = max;
+        this.direction = -1;
+      }
+    } else {
+      this.y += this.direction * this.movement.speed * deltaTime;
+      const min = this.startY + this.movement.min;
+      const max = this.startY + this.movement.max;
+      if (this.y <= min) {
+        this.y = min;
+        this.direction = 1;
+      } else if (this.y >= max) {
+        this.y = max;
+        this.direction = -1;
+      }
     }
   }
 }
@@ -120,11 +161,11 @@ class TempoMatcher {
 }
 
 const platformCadences = [
-  new PlatformCadence("p1", "A", 390, 700, 1.8, 76, 0, 96),
-  new PlatformCadence("p2", "B", 600, 618, 2.2, 92, 0.35, 112),
-  new PlatformCadence("p3", "C", 810, 536, 1.45, 108, 0.7, 128),
-  new PlatformCadence("p4", "D", 1020, 454, 2.6, 124, 1.1, 144),
-  new PlatformCadence("p5", "E", 1230, 372, 1.65, 140, 0.2, 154)
+  new PlatformCadence("p1", "A", 390, 700, 1.8, 76, 0, 96, { axis: "x", speed: 24, min: 0, max: 55 }),
+  new PlatformCadence("p2", "B", 600, 618, 2.2, 92, 0.35, 112, { axis: "y", speed: 18, min: -38, max: 38 }),
+  new PlatformCadence("p3", "C", 810, 536, 1.45, 108, 0.7, 128, { axis: "x", speed: 34, min: -48, max: 48 }),
+  new PlatformCadence("p4", "D", 1020, 454, 2.6, 124, 1.1, 144, { axis: "y", speed: 22, min: -32, max: 32 }),
+  new PlatformCadence("p5", "E", 1230, 372, 1.65, 140, 0.2, 154, { axis: "x", speed: 28, min: -52, max: 52 })
 ];
 
 const LEVEL_TEMPO_RANGES = Object.freeze({
@@ -538,6 +579,18 @@ function drawPlatforms(time) {
     body.addColorStop(1, "#091116");
 
     context.save();
+    if (platform.movement) {
+      const trailFromX = platform.previousX - platform.x;
+      const trailFromY = platform.previousY - platform.y;
+      context.strokeStyle = tempoMatched ? "rgba(105,255,181,.22)" : "rgba(105,239,255,.18)";
+      context.lineWidth = 8;
+      context.beginPath();
+      context.moveTo(platform.x - trailFromX * 5 - (platform.movement.axis === "x" ? 12 : 0),
+        platform.y - trailFromY * 5 - (platform.movement.axis === "y" ? 12 : 0));
+      context.lineTo(platform.x - (platform.movement.axis === "x" ? 8 : 0),
+        platform.y - (platform.movement.axis === "y" ? 8 : 0));
+      context.stroke();
+    }
     context.fillStyle = body;
     context.strokeStyle = tempoMatched ? "#69ffb5" : tempoNear ? "#ffca66" : "#d86666";
     context.lineWidth = tempoMatched ? 4 : 2;
@@ -565,6 +618,10 @@ function drawPlatforms(time) {
     context.fillText(platform.matchStatus, platform.x - 55, platform.y + 58);
     context.fillStyle = "rgba(216,251,255,.72)";
     context.fillText(`${platform.targetTempo} BPM`, platform.x - 28, platform.y - 32);
+    if (platform.movement) {
+      context.fillStyle = "rgba(105,239,255,.72)";
+      context.fillText("MOVING", platform.x - 27, platform.y - 48);
+    }
     context.restore();
   }
 }
