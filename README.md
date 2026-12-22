@@ -15,9 +15,9 @@ python -m http.server 8000
 
 Then visit `http://localhost:8000`.
 
-## Phase 1 scope
+## Current scope
 
-This phase provides the polished start screen, responsive Canvas, resize handling, initialization structure, and animation loop. Complete rhythm, platform, spotlight, and surge gameplay are intentionally not implemented yet.
+The project contains the Conduit Metronome gameplay foundation through Phase 18, including menus, responsive Canvas rendering, pendulum controls, cadence and tempo systems, platform movement, spotlight visibility, voltage surges, collision handling, Level 1/2 progression, HUD, and result states.
 
 ## Project structure
 

@@ -1630,25 +1630,40 @@ function pointerToLogical(event) {
   };
 }
 
+function metronomeWeightScreenX() {
+  const trackLeft = 410;
+  const trackRight = 1190;
+  return trackLeft + engine.pendulumWeight.normalizedPosition * (trackRight - trackLeft);
+}
+
+function railXToWeightPosition(screenX) {
+  const trackLeft = 410;
+  const trackRight = 1190;
+  const normalized = Math.max(0, Math.min(1, (screenX - trackLeft) / (trackRight - trackLeft)));
+  return METRONOME_RAIL.left +
+    normalized * (METRONOME_RAIL.right - METRONOME_RAIL.left);
+}
+
 window.addEventListener("pointermove", (event) => {
   const point = pointerToLogical(event);
   engine.pointer.x = point.x;
   engine.pointer.y = point.y;
   if (engine.pointer.dragging && engine.state === GAME_STATE.PLAYING && engine.collisionRecovery <= 0) {
-    engine.pendulumWeight.setTarget(point.x);
+    engine.pendulumWeight.setTarget(railXToWeightPosition(point.x));
   }
 });
 
 window.addEventListener("pointerdown", (event) => {
   if (engine.state !== GAME_STATE.PLAYING || engine.collisionRecovery > 0) return;
   const point = pointerToLogical(event);
-  const weightX = engine.pendulumWeight.position;
+  const weightX = metronomeWeightScreenX();
   const weightY = 505;
   if (Math.abs(point.x - weightX) <= 50 && Math.abs(point.y - weightY) <= 72) {
+    if (event.cancelable) event.preventDefault();
     engine.pointer.down = true;
     engine.pointer.dragging = true;
     engine.pointer.selected = true;
-    engine.pendulumWeight.setTarget(point.x);
+    engine.pendulumWeight.setTarget(railXToWeightPosition(point.x));
   }
 });
 
