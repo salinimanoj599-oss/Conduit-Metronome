@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#05090d">
+  <title>Conduit Metronome | G1622</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="gameCanvas" aria-label="Conduit Metronome game canvas"></canvas>
+
+  <main class="start-screen" id="startScreen">
+    <div class="scanline" aria-hidden="true"></div>
+    <section class="title-panel" aria-labelledby="gameTitle">
+      <p class="game-id">GAME ID // G1622</p>
+      <h1 id="gameTitle">CONDUIT<br><span>METRONOME</span></h1>
+      <div class="energy-rule" aria-hidden="true"><i></i></div>
+      <p class="tagline">Master the Rhythm. Control the Current.</p>
+
+      <nav class="menu" aria-label="Main menu">
+        <button class="menu-button primary" type="button" data-action="play">
+          <span class="button-index">01</span>
+          <span>Play</span>
+        </button>
+        <button class="menu-button" type="button" data-action="levels">
+          <span class="button-index">02</span>
+          <span>Level Selection</span>
+        </button>
+        <button class="menu-button" type="button" data-action="instructions">
+          <span class="button-index">03</span>
+          <span>Instructions</span>
+        </button>
+      </nav>
+    </section>
+
+    <aside class="status-panel" aria-label="Substation status">
+      <span class="status-dot"></span>
+      <div>
+        <small>SUBSTATION LINK</small>
+        <strong>STABLE</strong>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="infoDialog">
+    <button class="dialog-close" type="button" aria-label="Close">×</button>
+    <p class="dialog-kicker" id="dialogKicker"></p>
+    <h2 id="dialogTitle"></h2>
+    <div id="dialogContent"></div>
+  </dialog>
+
+  <noscript>This experience requires JavaScript to run.</noscript>
+  <script src="script.js"></script>
+</body>
+</html>
