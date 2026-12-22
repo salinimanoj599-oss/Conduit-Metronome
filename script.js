@@ -16,7 +16,7 @@ const GAME_STATE = Object.freeze({
 
 const LOGICAL_WIDTH = 1600;
 const LOGICAL_HEIGHT = 900;
-const METRONOME_RAIL = Object.freeze({ left: 500, right: 1090, center: 800 });
+const METRONOME_RAIL = Object.freeze({ left: 500, right: 1100, center: 800 });
 
 class PendulumWeight {
   constructor(minPosition, maxPosition, startingPosition, targetPosition) {
@@ -67,14 +67,15 @@ const engine = {
   scale: 1,
   offsetX: 0,
   offsetY: 0,
-  pointer: { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, down: false, dragging: false },
+  pointer: { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, down: false, dragging: false, selected: false },
   keys: { left: false, right: false, confirm: false },
   pendulumWeight: new PendulumWeight(
     METRONOME_RAIL.left,
     METRONOME_RAIL.right,
     METRONOME_RAIL.left + (METRONOME_RAIL.right - METRONOME_RAIL.left) * 0.28,
     METRONOME_RAIL.center
-  )
+  ),
+  confirmFlashUntil: 0
 };
 
 const environmentParticles = [
@@ -172,6 +173,15 @@ function pauseOrResume() {
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
+
+  if (!engine.pointer.dragging) {
+    const direction = (engine.keys.right ? 1 : 0) - (engine.keys.left ? 1 : 0);
+    if (direction !== 0) {
+      engine.pendulumWeight.setTarget(
+        engine.pendulumWeight.targetPosition + direction * 280 * deltaTime
+      );
+    }
+  }
   engine.pendulumWeight.update(deltaTime);
   const weightElement = document.getElementById("weightPosition");
   if (weightElement) {
@@ -183,10 +193,6 @@ function update(deltaTime) {
       normalized < 0.5 ? "LEFT" : "RIGHT";
   }
 
-  const direction = (engine.keys.right ? 1 : 0) - (engine.keys.left ? 1 : 0);
-  if (direction !== 0) {
-    engine.pointer.x = Math.max(180, Math.min(1420, engine.pointer.x + direction * 220 * deltaTime));
-  }
 }
 
 function drawSubstation(time) {
@@ -535,16 +541,17 @@ function drawMetronomeAssembly(centerX, centerY, width, time) {
   context.restore();
 
   const railWeightY = centerY - 5;
+  const selected = engine.pointer.selected || engine.pointer.dragging;
   const weightMetal = context.createLinearGradient(weightX - 27, 0, weightX + 27, 0);
   weightMetal.addColorStop(0, "#394b52");
   weightMetal.addColorStop(0.35, "#b6c5ca");
   weightMetal.addColorStop(0.55, "#566b72");
   weightMetal.addColorStop(1, "#1a252b");
   context.fillStyle = weightMetal;
-  context.shadowColor = "#69efff";
-  context.shadowBlur = atLeft || atRight ? 24 : nearLeft || nearRight ? 18 : 12;
+  context.shadowColor = selected ? "#d8fbff" : "#69efff";
+  context.shadowBlur = selected ? 30 : atLeft || atRight ? 24 : nearLeft || nearRight ? 18 : 12;
   context.fillRect(weightX - 27, railWeightY - 50, 54, 75);
-  context.strokeStyle = atLeft || atRight ? "#ff9d3d" : nearLeft || nearRight ? "#168cff" : "#69efff";
+  context.strokeStyle = selected ? "#d8fbff" : atLeft || atRight ? "#ff9d3d" : nearLeft || nearRight ? "#168cff" : "#69efff";
   context.lineWidth = 3;
   context.strokeRect(weightX - 27, railWeightY - 50, 54, 75);
   context.fillStyle = "rgba(105,239,255,.32)";
@@ -573,6 +580,14 @@ function drawMetronomeAssembly(centerX, centerY, width, time) {
   context.fillText("L LIMIT", trackLeft - 58, centerY + 62);
   context.fillText("ALIGN", centerX - 24, centerY + 62);
   context.fillText("R LIMIT", trackRight - 16, centerY + 62);
+
+  if (engine.confirmFlashUntil > performance.now()) {
+    context.strokeStyle = "#d8fbff";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.arc(weightX, railWeightY - 12, 54, 0, Math.PI * 2);
+    context.stroke();
+  }
   context.restore();
 }
 
@@ -742,6 +757,16 @@ document.querySelectorAll("[data-restart-game]").forEach((button) => {
 document.getElementById("pauseButton").addEventListener("click", pauseOrResume);
 
 window.addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+  if (engine.state !== GAME_STATE.PLAYING && engine.state !== GAME_STATE.PAUSED) return;
+
+  const gameplayKey = event.key === "Escape" ||
+    event.key === "a" || event.key === "A" ||
+    event.key === "d" || event.key === "D" ||
+    event.key === "ArrowLeft" || event.key === "ArrowRight" ||
+    event.code === "Space";
+  if (gameplayKey) event.preventDefault();
+
   if (event.key === "Escape") {
     if (engine.state === GAME_STATE.PLAYING || engine.state === GAME_STATE.PAUSED) pauseOrResume();
   } else if (event.key === "a" || event.key === "A" || event.key === "ArrowLeft") {
@@ -749,7 +774,10 @@ window.addEventListener("keydown", (event) => {
   } else if (event.key === "d" || event.key === "D" || event.key === "ArrowRight") {
     engine.keys.right = true;
   } else if (event.code === "Space") {
-    engine.keys.confirm = true;
+    if (!event.repeat && engine.state === GAME_STATE.PLAYING) {
+      engine.keys.confirm = true;
+      engine.confirmFlashUntil = performance.now() + 350;
+    }
   }
 });
 
@@ -767,23 +795,32 @@ function pointerToLogical(event) {
   };
 }
 
-canvas.addEventListener("pointermove", (event) => {
+window.addEventListener("pointermove", (event) => {
   const point = pointerToLogical(event);
   engine.pointer.x = point.x;
   engine.pointer.y = point.y;
+  if (engine.pointer.dragging && engine.state === GAME_STATE.PLAYING) {
+    engine.pendulumWeight.setTarget(point.x);
+  }
 });
 
-canvas.addEventListener("pointerdown", (event) => {
+window.addEventListener("pointerdown", (event) => {
+  if (engine.state !== GAME_STATE.PLAYING) return;
   const point = pointerToLogical(event);
-  engine.pointer.down = true;
-  engine.pointer.dragging = true;
-  engine.pointer.x = point.x;
-  engine.pointer.y = point.y;
+  const weightX = engine.pendulumWeight.position;
+  const weightY = 505;
+  if (Math.abs(point.x - weightX) <= 50 && Math.abs(point.y - weightY) <= 72) {
+    engine.pointer.down = true;
+    engine.pointer.dragging = true;
+    engine.pointer.selected = true;
+    engine.pendulumWeight.setTarget(point.x);
+  }
 });
 
 window.addEventListener("pointerup", () => {
   engine.pointer.down = false;
   engine.pointer.dragging = false;
+  engine.pointer.selected = false;
 });
 
 document.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
