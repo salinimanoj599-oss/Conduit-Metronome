@@ -11,6 +11,7 @@ const GAME_STATE = Object.freeze({
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
   LEVEL_COMPLETE: "LEVEL_COMPLETE",
+  GAME_WON: "GAME_WON",
   GAME_OVER: "GAME_OVER"
 });
 
@@ -391,6 +392,9 @@ const engine = {
     requiredSeconds: 3,
     tempoShiftElapsed: 0
   },
+  health: 3,
+  maxHealth: 3,
+  damageFlashUntil: 0,
   confirmFlashUntil: 0
 };
 
@@ -451,6 +455,7 @@ function screenIdForState(gameState) {
     [GAME_STATE.PLAYING]: "gameplay",
     [GAME_STATE.PAUSED]: "pauseMenu",
     [GAME_STATE.LEVEL_COMPLETE]: "levelComplete",
+    [GAME_STATE.GAME_WON]: "levelComplete",
     [GAME_STATE.GAME_OVER]: "gameOver"
   }[gameState];
 }
@@ -470,6 +475,8 @@ function startLevel(level) {
   engine.activeLevel = Number(level);
   engine.elapsed = 0;
   engine.lastTimestamp = 0;
+  engine.health = engine.maxHealth;
+  engine.damageFlashUntil = 0;
   levelTimers[engine.activeLevel].reset();
   engine.tutorial.active = engine.activeLevel === 1;
   engine.tutorial.step = 0;
@@ -627,7 +634,10 @@ function update(deltaTime) {
       engine.collisionRecovery = 0.55;
       engine.collisionFlashUntil = engine.elapsed + 0.5;
       engine.collisionActiveSurgeId = activeCollisionSurge.id;
+      engine.health = Math.max(0, engine.health - 1);
+      engine.damageFlashUntil = engine.elapsed + 0.6;
       engine.pendulumWeight.setTarget(engine.pendulumWeight.position);
+      if (engine.health <= 0) triggerGameOver("Voltage contact depleted all integrity.");
     }
   } else {
     engine.collisionActiveSurgeId = null;
@@ -719,7 +729,7 @@ function update(deltaTime) {
       engine.levelTwo.active = false;
       document.getElementById("levelCompleteMessage").textContent =
         "Level 2 finale complete. All conduit platforms synchronized.";
-      setGameState(GAME_STATE.LEVEL_COMPLETE);
+      showResultScreen(GAME_STATE.GAME_WON);
     }
   }
 
@@ -745,7 +755,38 @@ function completeLevel1Tutorial() {
   if (objective) objective.hidden = true;
   const message = document.getElementById("levelCompleteMessage");
   if (message) message.textContent = "Level 1 tutorial complete. Platform C synchronized.";
-  setGameState(GAME_STATE.LEVEL_COMPLETE);
+  showResultScreen(GAME_STATE.LEVEL_COMPLETE);
+}
+
+function showResultScreen(resultState) {
+  const time = levelTimers[engine.activeLevel].format();
+  const synchronized = engine.platforms.filter((platform) =>
+    platform.matchStatus === "SYNCHRONIZED"
+  ).length;
+  const required = engine.activeLevel === 1 ? 1 : 3;
+  if (resultState === GAME_STATE.LEVEL_COMPLETE) {
+    document.getElementById("completeTitle").textContent = "Level 1 Complete";
+    document.getElementById("levelCompleteTime").textContent = time;
+    document.getElementById("levelCompleteProgress").textContent =
+      `${Math.min(synchronized, required)} / ${required}`;
+    document.getElementById("levelCompleteHealth").textContent =
+      `${engine.health} / ${engine.maxHealth}`;
+    document.getElementById("continueToLevel2").hidden = engine.activeLevel !== 1;
+  } else {
+    document.getElementById("completeTitle").textContent = "Final Victory";
+  }
+  setGameState(resultState);
+}
+
+function triggerGameOver(reason) {
+  document.getElementById("gameOverReason").textContent = reason;
+  document.getElementById("gameOverTime").textContent = levelTimers[engine.activeLevel].format();
+  const synchronized = engine.platforms.filter((platform) =>
+    platform.matchStatus === "SYNCHRONIZED"
+  ).length;
+  document.getElementById("gameOverProgress").textContent =
+    `${synchronized} / ${engine.activeLevel === 1 ? 1 : 3}`;
+  setGameState(GAME_STATE.GAME_OVER);
 }
 
 function drawSubstation(time) {
@@ -1542,6 +1583,10 @@ document.getElementById("startLevel2").addEventListener("click", () => {
   engine.levelTwo.introductionOpen = false;
   engine.levelTwo.active = true;
   showLevelTwoIntroduction();
+});
+
+document.getElementById("continueToLevel2").addEventListener("click", () => {
+  startLevel(2);
 });
 
 document.getElementById("pauseButton").addEventListener("click", pauseOrResume);

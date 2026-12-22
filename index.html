@@ -177,6 +177,12 @@
         <p class="game-id">CONDUIT STABILIZED</p>
         <h2 id="completeTitle">Level Complete</h2>
         <p id="levelCompleteMessage">Level objective complete.</p>
+        <dl class="result-stats">
+          <div><dt>Elapsed Time</dt><dd id="levelCompleteTime">00:00</dd></div>
+          <div><dt>Sync Progress</dt><dd id="levelCompleteProgress">0 / 1</dd></div>
+          <div><dt>Health</dt><dd id="levelCompleteHealth">3 / 3</dd></div>
+        </dl>
+        <button class="action-button" id="continueToLevel2" type="button" hidden>Continue to Level 2</button>
         <button class="action-button" type="button" data-restart-level>Replay Level</button>
         <button class="action-button" type="button" data-screen="levelSelection">Level Selection</button>
         <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
@@ -187,6 +193,11 @@
       <div class="modal-panel danger-panel">
         <p class="game-id">CURRENT LOST</p>
         <h2 id="gameOverTitle">Game Over</h2>
+        <p id="gameOverReason">Voltage contacts depleted your integrity.</p>
+        <dl class="result-stats">
+          <div><dt>Elapsed Time</dt><dd id="gameOverTime">00:00</dd></div>
+          <div><dt>Sync Progress</dt><dd id="gameOverProgress">0 / 1</dd></div>
+        </dl>
         <button class="action-button" type="button" data-restart-game>Retry</button>
         <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
       </div>

@@ -1096,3 +1096,28 @@ dialog {
 .hud-stats dd[data-status="out"] {
   color: #d86666;
 }
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 8px 0 18px;
+}
+
+.result-stats div {
+  border: 1px solid rgba(105, 239, 255, 0.22);
+  background: rgba(105, 239, 255, 0.04);
+  padding: 8px;
+}
+
+.result-stats dt {
+  color: #82969b;
+  font-size: 0.58rem;
+  text-transform: uppercase;
+}
+
+.result-stats dd {
+  margin: 4px 0 0;
+  color: #d8fbff;
+  font-family: Consolas, monospace;
+}
