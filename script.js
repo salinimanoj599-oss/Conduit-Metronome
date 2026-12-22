@@ -16,6 +16,43 @@ const GAME_STATE = Object.freeze({
 
 const LOGICAL_WIDTH = 1600;
 const LOGICAL_HEIGHT = 900;
+const METRONOME_RAIL = Object.freeze({ left: 500, right: 1090, center: 800 });
+
+class PendulumWeight {
+  constructor(minPosition, maxPosition, startingPosition, targetPosition) {
+    this.minPosition = minPosition;
+    this.maxPosition = maxPosition;
+    this.startingPosition = startingPosition;
+    this.position = startingPosition;
+    this.targetPosition = targetPosition;
+  }
+
+  reset() {
+    this.position = this.startingPosition;
+    this.targetPosition = this.startingPosition;
+  }
+
+  setTarget(targetPosition) {
+    this.targetPosition = Math.max(this.minPosition, Math.min(this.maxPosition, targetPosition));
+  }
+
+  update(deltaTime) {
+    const difference = this.targetPosition - this.position;
+    if (Math.abs(difference) < 0.05) {
+      this.position = this.targetPosition;
+      return;
+    }
+
+    const responseSpeed = 2.8;
+    const step = 1 - Math.exp(-responseSpeed * deltaTime);
+    this.position += difference * step;
+    this.position = Math.max(this.minPosition, Math.min(this.maxPosition, this.position));
+  }
+
+  get normalizedPosition() {
+    return (this.position - this.minPosition) / (this.maxPosition - this.minPosition);
+  }
+}
 
 const engine = {
   state: GAME_STATE.MENU,
@@ -31,7 +68,13 @@ const engine = {
   offsetX: 0,
   offsetY: 0,
   pointer: { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, down: false, dragging: false },
-  keys: { left: false, right: false, confirm: false }
+  keys: { left: false, right: false, confirm: false },
+  pendulumWeight: new PendulumWeight(
+    METRONOME_RAIL.left,
+    METRONOME_RAIL.right,
+    METRONOME_RAIL.left + (METRONOME_RAIL.right - METRONOME_RAIL.left) * 0.28,
+    METRONOME_RAIL.center
+  )
 };
 
 const environmentParticles = [
@@ -110,6 +153,8 @@ function startLevel(level) {
   engine.activeLevel = Number(level);
   engine.elapsed = 0;
   engine.lastTimestamp = 0;
+  engine.pendulumWeight.reset();
+  engine.pendulumWeight.setTarget(METRONOME_RAIL.center);
   document.getElementById("currentLevel").textContent = String(engine.activeLevel);
   document.getElementById("voltageWarning").textContent =
     engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
@@ -127,6 +172,16 @@ function pauseOrResume() {
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
+  engine.pendulumWeight.update(deltaTime);
+  const weightElement = document.getElementById("weightPosition");
+  if (weightElement) {
+    const normalized = engine.pendulumWeight.normalizedPosition;
+    weightElement.textContent =
+      normalized < 0.12 ? "LEFT LIMIT" :
+      normalized > 0.88 ? "RIGHT LIMIT" :
+      Math.abs(normalized - 0.5) < 0.08 ? "ALIGNED" :
+      normalized < 0.5 ? "LEFT" : "RIGHT";
+  }
 
   const direction = (engine.keys.right ? 1 : 0) - (engine.keys.left ? 1 : 0);
   if (direction !== 0) {
@@ -390,11 +445,14 @@ function drawMetronomeAssembly(centerX, centerY, width, time) {
   const right = centerX + width / 2;
   const trackLeft = left + 90;
   const trackRight = right - 90;
-  const weightX = Math.max(trackLeft, Math.min(trackRight, engine.pointer.x));
+  const weightX = trackLeft +
+    (engine.pendulumWeight.normalizedPosition * (trackRight - trackLeft));
   const pulse = (time * 0.00045) % 1;
   const atCenter = Math.abs(weightX - centerX) < 28;
   const atLeft = weightX <= trackLeft + 8;
   const atRight = weightX >= trackRight - 8;
+  const nearLeft = weightX <= trackLeft + 55;
+  const nearRight = weightX >= trackRight - 55;
 
   context.save();
 
@@ -477,15 +535,22 @@ function drawMetronomeAssembly(centerX, centerY, width, time) {
   context.restore();
 
   const railWeightY = centerY - 5;
-  context.fillStyle = "#ff9b36";
-  context.shadowColor = "#ff9b36";
-  context.shadowBlur = atLeft || atRight ? 24 : 12;
+  const weightMetal = context.createLinearGradient(weightX - 27, 0, weightX + 27, 0);
+  weightMetal.addColorStop(0, "#394b52");
+  weightMetal.addColorStop(0.35, "#b6c5ca");
+  weightMetal.addColorStop(0.55, "#566b72");
+  weightMetal.addColorStop(1, "#1a252b");
+  context.fillStyle = weightMetal;
+  context.shadowColor = "#69efff";
+  context.shadowBlur = atLeft || atRight ? 24 : nearLeft || nearRight ? 18 : 12;
   context.fillRect(weightX - 27, railWeightY - 50, 54, 75);
-  context.strokeStyle = "#ffd09d";
+  context.strokeStyle = atLeft || atRight ? "#ff9d3d" : nearLeft || nearRight ? "#168cff" : "#69efff";
   context.lineWidth = 3;
   context.strokeRect(weightX - 27, railWeightY - 50, 54, 75);
-  context.fillStyle = "#263941";
-  context.fillRect(weightX - 10, railWeightY - 34, 20, 43);
+  context.fillStyle = "rgba(105,239,255,.32)";
+  context.fillRect(weightX - 5, railWeightY - 38, 10, 51);
+  context.fillStyle = "#d8fbff";
+  context.fillRect(weightX - 2, railWeightY - 42, 4, 59);
 
   context.shadowBlur = 12;
   context.fillStyle = atLeft ? "#ff9d3d" : "#69efff";
