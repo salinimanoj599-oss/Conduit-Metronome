@@ -131,6 +131,42 @@ const voltageSurges = [
   new VoltageSurge("v3", 540, 620, 760, 560, 7.8, 0.9, 1.1, 0.9)
 ];
 
+class CollisionDetector {
+  pointToSegment(point, start, end) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) {
+      const px = point.x - start.x;
+      const py = point.y - start.y;
+      return { distance: Math.sqrt(px * px + py * py), closestX: start.x, closestY: start.y };
+    }
+
+    let t = ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared;
+    t = Math.max(0, Math.min(1, t));
+    const closestX = start.x + dx * t;
+    const closestY = start.y + dy * t;
+    return {
+      distance: Math.hypot(point.x - closestX, point.y - closestY),
+      closestX,
+      closestY
+    };
+  }
+
+  weightVsActiveSurge(weight, surge) {
+    if (!surge.active) return false;
+    const weightPoint = { x: weight.position, y: 505 };
+    const nearest = this.pointToSegment(weightPoint, surge.start, surge.end);
+    return nearest.distance <= surge.dangerRadius + 27;
+  }
+
+  weightWithinRail(weight, rail) {
+    return weight.position >= rail.left && weight.position <= rail.right;
+  }
+}
+
+const collisionDetector = new CollisionDetector();
+
 class PendulumWeight {
   constructor(minPosition, maxPosition, startingPosition, targetPosition) {
     this.minPosition = minPosition;
@@ -311,6 +347,11 @@ const engine = {
   tempoMatcher: new TempoMatcher(LEVEL_TEMPO_RANGES[1].min, LEVEL_TEMPO_RANGES[1].max),
   spotlight: spotlightVisibility,
   surges: voltageSurges,
+  collisionDetector,
+  collisionCooldown: 0,
+  collisionRecovery: 0,
+  collisionFlashUntil: 0,
+  collisionActiveSurgeId: null,
   confirmFlashUntil: 0
 };
 
@@ -392,6 +433,10 @@ function startLevel(level) {
   engine.lastTimestamp = 0;
   engine.pendulumWeight.reset();
   engine.pendulumWeight.setTarget(METRONOME_RAIL.center);
+  engine.collisionCooldown = 0;
+  engine.collisionRecovery = 0;
+  engine.collisionFlashUntil = 0;
+  engine.collisionActiveSurgeId = null;
   engine.spotlight.reset();
   const range = LEVEL_TEMPO_RANGES[engine.activeLevel] || LEVEL_TEMPO_RANGES[1];
   engine.tempoMatcher.minTempo = range.min;
@@ -421,11 +466,13 @@ function pauseOrResume() {
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
+  engine.collisionCooldown = Math.max(0, engine.collisionCooldown - deltaTime);
+  engine.collisionRecovery = Math.max(0, engine.collisionRecovery - deltaTime);
   engine.spotlight.update(deltaTime);
   for (const surge of engine.surges) surge.update(deltaTime);
   for (const platform of engine.platforms) platform.update(deltaTime);
 
-  if (!engine.pointer.dragging) {
+  if (!engine.pointer.dragging && engine.collisionRecovery <= 0) {
     const direction = (engine.keys.right ? 1 : 0) - (engine.keys.left ? 1 : 0);
     if (direction !== 0) {
       engine.pendulumWeight.setTarget(
@@ -434,6 +481,30 @@ function update(deltaTime) {
     }
   }
   engine.pendulumWeight.update(deltaTime);
+  engine.pendulumWeight.position = Math.max(
+    engine.pendulumWeight.minPosition,
+    Math.min(engine.pendulumWeight.maxPosition, engine.pendulumWeight.position)
+  );
+  engine.pendulumWeight.targetPosition = Math.max(
+    engine.pendulumWeight.minPosition,
+    Math.min(engine.pendulumWeight.maxPosition, engine.pendulumWeight.targetPosition)
+  );
+
+  const activeCollisionSurge = engine.surges.find((surge) =>
+    engine.collisionDetector.weightVsActiveSurge(engine.pendulumWeight, surge)
+  );
+  if (activeCollisionSurge) {
+    if (engine.collisionCooldown <= 0 && engine.collisionActiveSurgeId !== activeCollisionSurge.id) {
+      engine.collisionCooldown = 1.15;
+      engine.collisionRecovery = 0.55;
+      engine.collisionFlashUntil = engine.elapsed + 0.5;
+      engine.collisionActiveSurgeId = activeCollisionSurge.id;
+      engine.pendulumWeight.setTarget(engine.pendulumWeight.position);
+    }
+  } else {
+    engine.collisionActiveSurgeId = null;
+  }
+
   engine.tempoMatcher.update(engine.pendulumWeight.normalizedPosition, engine.platforms);
   const weightElement = document.getElementById("weightPosition");
   if (weightElement) {
@@ -1105,6 +1176,40 @@ function drawVoltageSurges(time) {
   }
 }
 
+function drawCollisionFeedback() {
+  if (engine.collisionFlashUntil <= engine.elapsed) return;
+
+  context.save();
+  context.fillStyle = "rgba(255,86,86,.18)";
+  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  context.fillStyle = "#ff7777";
+  context.shadowColor = "#ff3e3e";
+  context.shadowBlur = 18;
+  context.font = "bold 22px Consolas";
+  context.textAlign = "center";
+  context.fillText("VOLTAGE CONTACT // RECOVERY", LOGICAL_WIDTH / 2, 175);
+
+  const weightX = engine.pendulumWeight.position;
+  context.strokeStyle = "#ffffff";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.arc(weightX, 505, 58 + Math.sin(engine.elapsed * 25) * 8, 0, Math.PI * 2);
+  context.stroke();
+
+  if (engine.collisionActiveSurgeId) {
+    const surge = engine.surges.find((item) => item.id === engine.collisionActiveSurgeId);
+    if (surge) {
+      context.strokeStyle = "#ff7777";
+      context.lineWidth = 9;
+      context.beginPath();
+      context.moveTo(surge.start.x, surge.start.y);
+      context.lineTo(surge.end.x, surge.end.y);
+      context.stroke();
+    }
+  }
+  context.restore();
+}
+
 function drawGlowEffects(time) {
   context.save();
   context.globalAlpha = 0.35 + Math.sin(time * 0.005) * 0.12;
@@ -1139,6 +1244,7 @@ function render(timestamp) {
   drawSpotlightMask();
   drawSpotlight(timestamp);
   drawVoltageSurges(timestamp);
+  drawCollisionFeedback();
 
   if (engine.state === GAME_STATE.PAUSED) {
     context.fillStyle = "rgba(2,5,8,.28)";
@@ -1239,13 +1345,13 @@ window.addEventListener("pointermove", (event) => {
   const point = pointerToLogical(event);
   engine.pointer.x = point.x;
   engine.pointer.y = point.y;
-  if (engine.pointer.dragging && engine.state === GAME_STATE.PLAYING) {
+  if (engine.pointer.dragging && engine.state === GAME_STATE.PLAYING && engine.collisionRecovery <= 0) {
     engine.pendulumWeight.setTarget(point.x);
   }
 });
 
 window.addEventListener("pointerdown", (event) => {
-  if (engine.state !== GAME_STATE.PLAYING) return;
+  if (engine.state !== GAME_STATE.PLAYING || engine.collisionRecovery > 0) return;
   const point = pointerToLogical(event);
   const weightX = engine.pendulumWeight.position;
   const weightY = 505;
