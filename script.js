@@ -18,6 +18,56 @@ const LOGICAL_WIDTH = 1600;
 const LOGICAL_HEIGHT = 900;
 const METRONOME_RAIL = Object.freeze({ left: 500, right: 1100, center: 800 });
 
+class SpotlightVisibility {
+  constructor(originX, originY, range, halfAngle, rotationSpeed) {
+    this.originX = originX;
+    this.originY = originY;
+    this.range = range;
+    this.halfAngle = halfAngle;
+    this.rotationSpeed = rotationSpeed;
+    this.angle = -0.15;
+    this.minAngle = -1.05;
+    this.maxAngle = 1.05;
+  }
+
+  update(deltaTime) {
+    this.angle += this.rotationSpeed * deltaTime;
+    if (this.angle >= this.maxAngle) {
+      this.angle = this.maxAngle;
+      this.rotationSpeed = -Math.abs(this.rotationSpeed);
+    } else if (this.angle <= this.minAngle) {
+      this.angle = this.minAngle;
+      this.rotationSpeed = Math.abs(this.rotationSpeed);
+    }
+  }
+
+  reset() {
+    this.angle = -0.15;
+    this.rotationSpeed = Math.abs(this.rotationSpeed);
+  }
+
+  coneEdges() {
+    return {
+      left: this.angle - this.halfAngle,
+      right: this.angle + this.halfAngle
+    };
+  }
+
+  contains(x, y) {
+    const dx = x - this.originX;
+    const dy = y - this.originY;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    if (distance > this.range) return false;
+    const objectAngle = Math.atan2(dy, dx);
+    let difference = objectAngle - this.angle;
+    while (difference > Math.PI) difference -= Math.PI * 2;
+    while (difference < -Math.PI) difference += Math.PI * 2;
+    return Math.abs(difference) <= this.halfAngle;
+  }
+}
+
+const spotlightVisibility = new SpotlightVisibility(1180, 430, 780, 0.38, 0.28);
+
 class PendulumWeight {
   constructor(minPosition, maxPosition, startingPosition, targetPosition) {
     this.minPosition = minPosition;
@@ -196,6 +246,7 @@ const engine = {
   ),
   platforms: platformCadences,
   tempoMatcher: new TempoMatcher(LEVEL_TEMPO_RANGES[1].min, LEVEL_TEMPO_RANGES[1].max),
+  spotlight: spotlightVisibility,
   confirmFlashUntil: 0
 };
 
@@ -277,6 +328,7 @@ function startLevel(level) {
   engine.lastTimestamp = 0;
   engine.pendulumWeight.reset();
   engine.pendulumWeight.setTarget(METRONOME_RAIL.center);
+  engine.spotlight.reset();
   const range = LEVEL_TEMPO_RANGES[engine.activeLevel] || LEVEL_TEMPO_RANGES[1];
   engine.tempoMatcher.minTempo = range.min;
   engine.tempoMatcher.maxTempo = range.max;
@@ -304,6 +356,7 @@ function pauseOrResume() {
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
+  engine.spotlight.update(deltaTime);
   for (const platform of engine.platforms) platform.update(deltaTime);
 
   if (!engine.pointer.dragging) {
@@ -367,7 +420,6 @@ function drawSubstation(time) {
   drawConduit(time);
   drawPlatforms(time);
   drawMetronomeAssemblies(time);
-  drawSpotlight(time);
   drawGlowEffects(time);
   drawCanvasHud();
 }
@@ -839,19 +891,65 @@ function drawAuxiliaryMetronome(centerX, centerY, width, time) {
 }
 
 function drawSpotlight(time) {
+  const spotlight = engine.spotlight;
+  const leftAngle = spotlight.angle - spotlight.halfAngle;
+  const rightAngle = spotlight.angle + spotlight.halfAngle;
+
   context.save();
-  context.translate(1180, 430);
-  context.rotate(time * 0.00018);
-  const beam = context.createLinearGradient(0, 0, 430, 0);
-  beam.addColorStop(0, "rgba(216,251,255,.24)");
-  beam.addColorStop(1, "rgba(216,251,255,0)");
-  context.fillStyle = beam;
   context.beginPath();
-  context.moveTo(0, 0);
-  context.lineTo(430, -90);
-  context.lineTo(430, 90);
+  context.moveTo(spotlight.originX, spotlight.originY);
+  context.arc(
+    spotlight.originX,
+    spotlight.originY,
+    spotlight.range,
+    leftAngle,
+    rightAngle
+  );
   context.closePath();
+
+  const beam = context.createRadialGradient(
+    spotlight.originX,
+    spotlight.originY,
+    10,
+    spotlight.originX,
+    spotlight.originY,
+    spotlight.range
+  );
+  beam.addColorStop(0, "rgba(216,251,255,.34)");
+  beam.addColorStop(0.55, "rgba(105,239,255,.16)");
+  beam.addColorStop(1, "rgba(105,239,255,0)");
+  context.fillStyle = beam;
   context.fill();
+
+  context.strokeStyle = "rgba(216,251,255,.18)";
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.fillStyle = "#d8fbff";
+  context.shadowColor = "#69efff";
+  context.shadowBlur = 22 + Math.sin(time * 0.006) * 5;
+  context.beginPath();
+  context.arc(spotlight.originX, spotlight.originY, 12, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawSpotlightMask() {
+  const spotlight = engine.spotlight;
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  context.moveTo(spotlight.originX, spotlight.originY);
+  context.arc(
+    spotlight.originX,
+    spotlight.originY,
+    spotlight.range,
+    spotlight.angle - spotlight.halfAngle,
+    spotlight.angle + spotlight.halfAngle
+  );
+  context.closePath();
+  context.fillStyle = "rgba(1,5,8,.58)";
+  context.fill("evenodd");
   context.restore();
 }
 
@@ -886,6 +984,8 @@ function drawCanvasHud() {
 function render(timestamp) {
   clearCanvas();
   drawSubstation(timestamp);
+  drawSpotlightMask();
+  drawSpotlight(timestamp);
 
   if (engine.state === GAME_STATE.PAUSED) {
     context.fillStyle = "rgba(2,5,8,.28)";
