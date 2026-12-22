@@ -30,7 +30,7 @@ class SpotlightVisibility {
     this.maxAngle = 1.05;
   }
 
-  update(deltaTime) {
+  update(deltaTime, movementEnabled = true) {
     this.angle += this.rotationSpeed * deltaTime;
     if (this.angle >= this.maxAngle) {
       this.angle = this.maxAngle;
@@ -247,7 +247,7 @@ class PlatformCadence {
       this.state = "inactive";
     }
 
-    if (this.movement) this.updateMovement(deltaTime);
+    if (this.movement && movementEnabled) this.updateMovement(deltaTime);
   }
 
   updateMovement(deltaTime) {
@@ -352,6 +352,12 @@ const engine = {
   collisionRecovery: 0,
   collisionFlashUntil: 0,
   collisionActiveSurgeId: null,
+  tutorial: {
+    active: false,
+    step: 0,
+    syncSeconds: 0,
+    completed: false
+  },
   confirmFlashUntil: 0
 };
 
@@ -431,6 +437,10 @@ function startLevel(level) {
   engine.activeLevel = Number(level);
   engine.elapsed = 0;
   engine.lastTimestamp = 0;
+  engine.tutorial.active = engine.activeLevel === 1;
+  engine.tutorial.step = 0;
+  engine.tutorial.syncSeconds = 0;
+  engine.tutorial.completed = false;
   engine.pendulumWeight.reset();
   engine.pendulumWeight.setTarget(METRONOME_RAIL.center);
   engine.collisionCooldown = 0;
@@ -449,9 +459,10 @@ function startLevel(level) {
     platform.matchStatus = "OUT OF SYNC";
   }
   for (const surge of engine.surges) surge.reset();
+  showTutorialStep();
   document.getElementById("currentLevel").textContent = String(engine.activeLevel);
   document.getElementById("voltageWarning").textContent =
-    engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
+    engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL // TUTORIAL";
   setGameState(GAME_STATE.PLAYING);
 }
 
@@ -463,14 +474,56 @@ function pauseOrResume() {
   }
 }
 
+const tutorialSteps = [
+  {
+    title: "Position the Weight",
+    text: "Use A or Left Arrow to slide the pendulum weight toward the highlighted platform."
+  },
+  {
+    title: "Try the Right",
+    text: "Use D or Right Arrow, or drag the weight with the mouse, to explore the rail."
+  },
+  {
+    title: "Read the Cadence",
+    text: "Watch Platform C's indicator and target tempo. Move the weight until the match improves."
+  },
+  {
+    title: "Confirm Alignment",
+    text: "When Platform C reads SYNCHRONIZED, hold it for 2 seconds and press Space to confirm."
+  }
+];
+
+function showTutorialStep() {
+  const panel = document.getElementById("tutorialPanel");
+  const objective = document.getElementById("tutorialObjective");
+  if (!panel || !objective) return;
+
+  const isTutorial = engine.activeLevel === 1 && engine.tutorial.active;
+  panel.hidden = !isTutorial;
+  objective.hidden = !isTutorial;
+  if (!isTutorial) return;
+
+  const step = tutorialSteps[engine.tutorial.step] || tutorialSteps[0];
+  document.getElementById("tutorialStep").textContent =
+    `TUTORIAL ${engine.tutorial.step + 1} / ${tutorialSteps.length}`;
+  document.getElementById("tutorialTitle").textContent = step.title;
+  document.getElementById("tutorialText").textContent = step.text;
+  document.getElementById("tutorialProgress").style.width =
+    `${((engine.tutorial.step + 1) / tutorialSteps.length) * 100}%`;
+  document.getElementById("tutorialObjectiveText").textContent =
+    `Match Platform C for 2 seconds (${engine.tutorial.syncSeconds.toFixed(1)}s)`;
+}
+
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
   engine.collisionCooldown = Math.max(0, engine.collisionCooldown - deltaTime);
   engine.collisionRecovery = Math.max(0, engine.collisionRecovery - deltaTime);
   engine.spotlight.update(deltaTime);
-  for (const surge of engine.surges) surge.update(deltaTime);
-  for (const platform of engine.platforms) platform.update(deltaTime);
+  if (engine.activeLevel !== 1) {
+    for (const surge of engine.surges) surge.update(deltaTime);
+  }
+  for (const platform of engine.platforms) platform.update(deltaTime, engine.activeLevel !== 1);
 
   if (!engine.pointer.dragging && engine.collisionRecovery <= 0) {
     const direction = (engine.keys.right ? 1 : 0) - (engine.keys.left ? 1 : 0);
@@ -491,6 +544,7 @@ function update(deltaTime) {
   );
 
   const activeCollisionSurge = engine.surges.find((surge) =>
+    engine.activeLevel !== 1 &&
     engine.collisionDetector.weightVsActiveSurge(engine.pendulumWeight, surge)
   );
   if (activeCollisionSurge) {
@@ -524,6 +578,29 @@ function update(deltaTime) {
   const targetElement = document.getElementById("targetCadence");
   if (targetElement) targetElement.textContent = `${nearestPlatform.label} // ${nearestPlatform.targetTempo}`;
 
+  if (engine.activeLevel === 1 && engine.tutorial.active && !engine.tutorial.completed) {
+    const platformC = engine.platforms.find((platform) => platform.id === "p3");
+    const synchronized = platformC && platformC.matchStatus === "SYNCHRONIZED";
+    engine.tutorial.syncSeconds = synchronized
+      ? Math.min(2, engine.tutorial.syncSeconds + deltaTime)
+      : 0;
+    if (engine.tutorial.syncSeconds >= 2 && engine.keys.confirm) completeLevel1Tutorial();
+    showTutorialStep();
+  }
+
+}
+
+function completeLevel1Tutorial() {
+  if (engine.tutorial.completed) return;
+  engine.tutorial.completed = true;
+  engine.tutorial.active = false;
+  const panel = document.getElementById("tutorialPanel");
+  const objective = document.getElementById("tutorialObjective");
+  if (panel) panel.hidden = true;
+  if (objective) objective.hidden = true;
+  const message = document.getElementById("levelCompleteMessage");
+  if (message) message.textContent = "Level 1 tutorial complete. Platform C synchronized.";
+  setGameState(GAME_STATE.LEVEL_COMPLETE);
 }
 
 function drawSubstation(time) {
@@ -757,6 +834,7 @@ function drawConduit(time) {
 
 function drawPlatforms(time) {
   for (const platform of engine.platforms) {
+    if (engine.activeLevel === 1 && platform.id !== "p1" && platform.id !== "p2" && platform.id !== "p3") continue;
     const pulse = 0.5 + Math.sin(platform.phase * Math.PI * 2) * 0.5;
     const isActive = platform.state === "active";
     const isSynchronized = platform.state === "synchronized";
@@ -1072,6 +1150,7 @@ function drawSpotlight(time) {
 }
 
 function drawSpotlightMask() {
+  if (engine.activeLevel === 1) return;
   const spotlight = engine.spotlight;
   context.save();
   context.beginPath();
@@ -1091,6 +1170,7 @@ function drawSpotlightMask() {
 }
 
 function drawVoltageSurges(time) {
+  if (engine.activeLevel === 1) return;
   for (const surge of engine.surges) {
     if (surge.phase === "inactive") continue;
 
@@ -1241,8 +1321,10 @@ function drawCanvasHud() {
 function render(timestamp) {
   clearCanvas();
   drawSubstation(timestamp);
-  drawSpotlightMask();
-  drawSpotlight(timestamp);
+  if (engine.activeLevel !== 1) {
+    drawSpotlightMask();
+    drawSpotlight(timestamp);
+  }
   drawVoltageSurges(timestamp);
   drawCollisionFeedback();
 
@@ -1298,6 +1380,16 @@ document.querySelectorAll("[data-resume-game]").forEach((button) => {
 
 document.querySelectorAll("[data-restart-game]").forEach((button) => {
   button.addEventListener("click", () => startLevel(engine.activeLevel));
+});
+
+document.querySelectorAll("[data-restart-level]").forEach((button) => {
+  button.addEventListener("click", () => startLevel(engine.activeLevel));
+});
+
+document.getElementById("tutorialNext").addEventListener("click", () => {
+  if (engine.activeLevel !== 1 || !engine.tutorial.active) return;
+  engine.tutorial.step = Math.min(tutorialSteps.length - 1, engine.tutorial.step + 1);
+  showTutorialStep();
 });
 
 document.getElementById("pauseButton").addEventListener("click", pauseOrResume);

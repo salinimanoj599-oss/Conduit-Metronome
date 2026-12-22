@@ -931,3 +931,80 @@ dialog {
     display: none;
   }
 }
+
+.tutorial-panel {
+  position: absolute;
+  z-index: 5;
+  left: 24px;
+  bottom: 24px;
+  width: min(390px, calc(100% - 48px));
+  border: 1px solid rgba(105, 239, 255, 0.52);
+  background: rgba(5, 14, 19, 0.96);
+  box-shadow: 0 0 28px rgba(105, 239, 255, 0.16);
+  padding: 18px;
+}
+
+.tutorial-panel h3 {
+  margin: 4px 0 8px;
+  color: #d8fbff;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tutorial-panel p {
+  color: #b9cbd0;
+  line-height: 1.45;
+  margin: 8px 0 14px;
+}
+
+.tutorial-step {
+  color: #ff9d3d;
+  font-family: Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+}
+
+.tutorial-progress {
+  height: 3px;
+  margin: 10px 0 14px;
+  background: rgba(153, 170, 176, 0.25);
+}
+
+.tutorial-progress i {
+  display: block;
+  width: 25%;
+  height: 100%;
+  background: #69efff;
+  box-shadow: 0 0 8px #69efff;
+  transition: width 180ms ease;
+}
+
+.tutorial-objective {
+  position: absolute;
+  z-index: 4;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  border: 1px solid rgba(105, 239, 255, 0.38);
+  background: rgba(5, 14, 19, 0.9);
+  text-align: center;
+  padding: 10px 14px;
+}
+
+.tutorial-objective span,
+.tutorial-objective strong {
+  display: block;
+  font-family: Consolas, monospace;
+}
+
+.tutorial-objective span {
+  color: #ff9d3d;
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+}
+
+.tutorial-objective strong {
+  color: #d8fbff;
+  margin-top: 4px;
+}

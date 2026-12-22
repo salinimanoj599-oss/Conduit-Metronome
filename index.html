@@ -122,6 +122,17 @@
 
       <div class="game-field" aria-label="Gameplay area">
         <div class="voltage-warning" id="voltageWarning" role="status">VOLTAGE NOMINAL</div>
+        <aside class="tutorial-panel" id="tutorialPanel" aria-live="polite" hidden>
+          <p class="tutorial-step" id="tutorialStep">TUTORIAL 1 / 4</p>
+          <h3 id="tutorialTitle">Position the Weight</h3>
+          <p id="tutorialText">Use A or Left Arrow to slide the pendulum weight toward the highlighted platform.</p>
+          <div class="tutorial-progress" aria-hidden="true"><i id="tutorialProgress"></i></div>
+          <button class="action-button" id="tutorialNext" type="button">Continue</button>
+        </aside>
+        <div class="tutorial-objective" id="tutorialObjective" hidden>
+          <span>LEVEL 1 OBJECTIVE</span>
+          <strong id="tutorialObjectiveText">Match Platform C for 2 seconds</strong>
+        </div>
         <div class="phase-placeholder">
           <span>G1622 // CONDUIT ARRAY</span>
           <p>Gameplay systems initialize in later phases.</p>
@@ -143,6 +154,8 @@
       <div class="modal-panel">
         <p class="game-id">CONDUIT STABILIZED</p>
         <h2 id="completeTitle">Level Complete</h2>
+        <p id="levelCompleteMessage">Level objective complete.</p>
+        <button class="action-button" type="button" data-restart-level>Replay Level</button>
         <button class="action-button" type="button" data-screen="levelSelection">Level Selection</button>
         <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
       </div>
