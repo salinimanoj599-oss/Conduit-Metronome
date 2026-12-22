@@ -68,6 +68,69 @@ class SpotlightVisibility {
 
 const spotlightVisibility = new SpotlightVisibility(1180, 430, 780, 0.38, 0.28);
 
+class VoltageSurge {
+  constructor(id, startX, startY, endX, endY, interval, duration, warningDuration = 1.2, intensity = 1) {
+    this.id = id;
+    this.start = { x: startX, y: startY };
+    this.end = { x: endX, y: endY };
+    this.interval = interval;
+    this.duration = duration;
+    this.warningDuration = warningDuration;
+    this.intensity = intensity;
+    this.elapsed = 0;
+    this.phase = "inactive";
+    this.active = false;
+    this.dangerRadius = 24;
+  }
+
+  reset() {
+    this.elapsed = 0;
+    this.phase = "inactive";
+    this.active = false;
+  }
+
+  update(deltaTime) {
+    this.elapsed += deltaTime;
+    const cycle = this.interval + this.duration + this.warningDuration;
+    const cycleTime = this.elapsed % cycle;
+
+    if (cycleTime < this.interval) {
+      this.phase = "inactive";
+      this.active = false;
+    } else if (cycleTime < this.interval + this.warningDuration) {
+      this.phase = "warning";
+      this.active = false;
+    } else {
+      this.phase = "active";
+      this.active = true;
+    }
+  }
+
+  get dangerZone() {
+    const midpointX = (this.start.x + this.end.x) / 2;
+    const midpointY = (this.start.y + this.end.y) / 2;
+    const dx = this.end.x - this.start.x;
+    const dy = this.end.y - this.start.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    return {
+      x: midpointX,
+      y: midpointY,
+      width: length + this.dangerRadius * 2,
+      height: this.dangerRadius * 2,
+      angle: Math.atan2(dy, dx),
+      length,
+      radius: this.dangerRadius,
+      active: this.active
+    };
+  }
+}
+
+const voltageSurges = [
+  new VoltageSurge("v1", 430, 285, 650, 245, 4.5, 1.1, 1.2, 1),
+  new VoltageSurge("v2", 920, 280, 1180, 350, 6.2, 1.35, 1.4, 1.15),
+  new VoltageSurge("v3", 540, 620, 760, 560, 7.8, 0.9, 1.1, 0.9)
+];
+
 class PendulumWeight {
   constructor(minPosition, maxPosition, startingPosition, targetPosition) {
     this.minPosition = minPosition;
@@ -247,6 +310,7 @@ const engine = {
   platforms: platformCadences,
   tempoMatcher: new TempoMatcher(LEVEL_TEMPO_RANGES[1].min, LEVEL_TEMPO_RANGES[1].max),
   spotlight: spotlightVisibility,
+  surges: voltageSurges,
   confirmFlashUntil: 0
 };
 
@@ -339,6 +403,7 @@ function startLevel(level) {
       : platform.levelOneTargetTempo;
     platform.matchStatus = "OUT OF SYNC";
   }
+  for (const surge of engine.surges) surge.reset();
   document.getElementById("currentLevel").textContent = String(engine.activeLevel);
   document.getElementById("voltageWarning").textContent =
     engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
@@ -357,6 +422,7 @@ function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
   engine.spotlight.update(deltaTime);
+  for (const surge of engine.surges) surge.update(deltaTime);
   for (const platform of engine.platforms) platform.update(deltaTime);
 
   if (!engine.pointer.dragging) {
@@ -953,6 +1019,92 @@ function drawSpotlightMask() {
   context.restore();
 }
 
+function drawVoltageSurges(time) {
+  for (const surge of engine.surges) {
+    if (surge.phase === "inactive") continue;
+
+    const dx = surge.end.x - surge.start.x;
+    const dy = surge.end.y - surge.start.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const ux = dx / length;
+    const uy = dy / length;
+    const nx = -uy;
+    const ny = ux;
+    const isWarning = surge.phase === "warning";
+    const flicker = 0.72 + ((Math.floor(time / 55) % 3) * 0.14);
+
+    context.save();
+    context.lineCap = "round";
+    context.lineJoin = "round";
+
+    if (isWarning) {
+      context.strokeStyle = "rgba(255,157,61,.8)";
+      context.shadowColor = "#ff9d3d";
+      context.shadowBlur = 12;
+      context.setLineDash([10, 14]);
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(surge.start.x, surge.start.y);
+      context.lineTo(surge.end.x, surge.end.y);
+      context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = "#ffb56e";
+      context.font = "12px Consolas";
+      context.fillText("SURGE WARNING", surge.start.x + 8, surge.start.y - 18);
+    } else {
+      context.strokeStyle = "rgba(69,151,255,.32)";
+      context.shadowColor = "#168cff";
+      context.shadowBlur = 20 * surge.intensity;
+      context.lineWidth = 10 * surge.intensity;
+      context.beginPath();
+      context.moveTo(surge.start.x, surge.start.y);
+      context.lineTo(surge.end.x, surge.end.y);
+      context.stroke();
+
+      context.strokeStyle = `rgba(216,251,255,${0.82 * flicker})`;
+      context.shadowColor = "#69efff";
+      context.shadowBlur = 14;
+      context.lineWidth = 3.2 * surge.intensity;
+      context.beginPath();
+      context.moveTo(surge.start.x, surge.start.y);
+      const segments = 7;
+      for (let i = 1; i < segments; i += 1) {
+        const t = i / segments;
+        const seed = Math.sin((time * 0.043) + (i * 19.17) + surge.id.length);
+        const branchOffset = seed * 13 * (0.35 + surge.intensity * 0.65);
+        context.lineTo(
+          surge.start.x + dx * t + nx * branchOffset,
+          surge.start.y + dy * t + ny * branchOffset
+        );
+      }
+      context.lineTo(surge.end.x, surge.end.y);
+      context.stroke();
+
+      context.strokeStyle = "rgba(255,255,255,.9)";
+      context.shadowColor = "#ffffff";
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.moveTo(surge.start.x, surge.start.y);
+      context.lineTo(
+        surge.start.x + dx * 0.48 + nx * 5,
+        surge.start.y + dy * 0.48 + ny * 5
+      );
+      context.lineTo(surge.end.x, surge.end.y);
+      context.stroke();
+
+      const zone = surge.dangerZone;
+      context.translate(zone.x, zone.y);
+      context.rotate(zone.angle);
+      context.strokeStyle = "rgba(255,157,61,.22)";
+      context.shadowBlur = 0;
+      context.setLineDash([6, 8]);
+      context.lineWidth = 2;
+      context.strokeRect(-zone.width / 2, -zone.height / 2, zone.width, zone.height);
+    }
+    context.restore();
+  }
+}
+
 function drawGlowEffects(time) {
   context.save();
   context.globalAlpha = 0.35 + Math.sin(time * 0.005) * 0.12;
@@ -986,6 +1138,7 @@ function render(timestamp) {
   drawSubstation(timestamp);
   drawSpotlightMask();
   drawSpotlight(timestamp);
+  drawVoltageSurges(timestamp);
 
   if (engine.state === GAME_STATE.PAUSED) {
     context.fillStyle = "rgba(2,5,8,.28)";
