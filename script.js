@@ -4,137 +4,90 @@ const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const dialog = document.getElementById("infoDialog");
 
-const state = {
-  width: 0,
-  height: 0,
+const GAME_STATE = Object.freeze({
+  MENU: "MENU",
+  LEVEL_SELECT: "LEVEL_SELECT",
+  INSTRUCTIONS: "INSTRUCTIONS",
+  PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
+  LEVEL_COMPLETE: "LEVEL_COMPLETE",
+  GAME_OVER: "GAME_OVER"
+});
+
+const LOGICAL_WIDTH = 1600;
+const LOGICAL_HEIGHT = 900;
+
+const engine = {
+  state: GAME_STATE.MENU,
+  previousState: null,
+  activeLevel: 1,
+  elapsed: 0,
+  lastTimestamp: 0,
+  animationFrame: null,
+  cssWidth: window.innerWidth,
+  cssHeight: window.innerHeight,
   dpr: 1,
-  time: 0
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+  pointer: { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, down: false, dragging: false },
+  keys: { left: false, right: false, confirm: false }
 };
 
-function resizeCanvas() {
-  state.dpr = Math.min(window.devicePixelRatio || 1, 2);
-  state.width = window.innerWidth;
-  state.height = window.innerHeight;
-  canvas.width = Math.round(state.width * state.dpr);
-  canvas.height = Math.round(state.height * state.dpr);
-  canvas.style.width = `${state.width}px`;
-  canvas.style.height = `${state.height}px`;
-  context.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-}
-
-function drawSubstation(time) {
-  const { width, height } = state;
-  context.clearRect(0, 0, width, height);
-
-  const gradient = context.createRadialGradient(width * 0.72, height * 0.48, 20, width * 0.72, height * 0.48, width * 0.62);
-  gradient.addColorStop(0, "#18343b");
-  gradient.addColorStop(0.32, "#0b2027");
-  gradient.addColorStop(1, "#03070a");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, width, height);
-
-  context.save();
-  context.translate(width * 0.72, height * 0.48);
-  context.strokeStyle = "rgba(105,239,255,.18)";
-  context.lineWidth = 1;
-  for (let ring = 1; ring <= 5; ring += 1) {
-    context.beginPath();
-    context.arc(0, 0, ring * 58, 0, Math.PI * 2);
-    context.stroke();
-  }
-
-  context.rotate(time * 0.00006);
-  context.strokeStyle = "rgba(145,166,173,.22)";
-  for (let spoke = 0; spoke < 12; spoke += 1) {
-    context.rotate(Math.PI / 6);
-    context.beginPath();
-    context.moveTo(72, 0);
-    context.lineTo(330, 0);
-    context.stroke();
-  }
-  context.restore();
-
-  drawConduit(time);
-  drawFloorGrid();
-}
-
-function drawConduit(time) {
-  const { width, height } = state;
-  const centerX = width * 0.74;
-  const centerY = height * 0.48;
-  context.save();
-  context.lineCap = "round";
-
-  context.beginPath();
-  context.moveTo(centerX - 220, centerY + 170);
-  context.bezierCurveTo(centerX - 80, centerY + 100, centerX + 130, centerY - 210, centerX + 330, centerY - 170);
-  context.strokeStyle = "rgba(105,239,255,.16)";
-  context.lineWidth = 22;
-  context.stroke();
-
-  context.beginPath();
-  context.moveTo(centerX - 220, centerY + 170);
-  context.bezierCurveTo(centerX - 80, centerY + 100, centerX + 130, centerY - 210, centerX + 330, centerY - 170);
-  context.strokeStyle = "#69efff";
-  context.lineWidth = 3;
-  context.shadowColor = "#69efff";
-  context.shadowBlur = 18 + Math.sin(time * 0.004) * 5;
-  context.stroke();
-
-  context.fillStyle = "#0b161b";
-  context.strokeStyle = "rgba(145,166,173,.55)";
-  context.lineWidth = 3;
-  for (let i = 0; i < 5; i += 1) {
-    const x = centerX - 190 + i * 105;
-    const y = centerY + 160 - i * 73;
-    context.beginPath();
-    context.roundRect(x - 38, y - 8, 76, 16, 4);
-    context.fill();
-    context.stroke();
-  }
-  context.restore();
-}
-
-function drawFloorGrid() {
-  const { width, height } = state;
-  const horizon = height * 0.72;
-  context.save();
-  context.strokeStyle = "rgba(105,239,255,.09)";
-  context.lineWidth = 1;
-  for (let x = -width; x < width * 2; x += 80) {
-    context.beginPath();
-    context.moveTo(width * 0.62 + (x - width * 0.62) * 0.18, horizon);
-    context.lineTo(x, height);
-    context.stroke();
-  }
-  for (let y = horizon; y < height; y += 42) {
-    context.beginPath();
-    context.moveTo(0, y);
-    context.lineTo(width, y);
-    context.stroke();
-  }
-  context.restore();
-}
-
-function gameLoop(timestamp) {
-  state.time = timestamp;
-  drawSubstation(timestamp);
-  window.requestAnimationFrame(gameLoop);
-}
-
-function showDialog(kicker, title, content) {
-  document.getElementById("dialogKicker").textContent = kicker;
-  document.getElementById("dialogTitle").textContent = title;
-  document.getElementById("dialogContent").innerHTML = content;
-  if (typeof dialog.showModal === "function") {
-    dialog.showModal();
-  }
-}
-
 const screens = document.querySelectorAll(".screen");
-let activeLevel = 1;
 
-function showScreen(screenId) {
+function resizeCanvas() {
+  engine.cssWidth = window.innerWidth;
+  engine.cssHeight = window.innerHeight;
+  engine.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  engine.scale = Math.min(engine.cssWidth / LOGICAL_WIDTH, engine.cssHeight / LOGICAL_HEIGHT);
+  engine.offsetX = (engine.cssWidth - LOGICAL_WIDTH * engine.scale) / 2;
+  engine.offsetY = (engine.cssHeight - LOGICAL_HEIGHT * engine.scale) / 2;
+
+  canvas.width = Math.round(engine.cssWidth * engine.dpr);
+  canvas.height = Math.round(engine.cssHeight * engine.dpr);
+  canvas.style.width = `${engine.cssWidth}px`;
+  canvas.style.height = `${engine.cssHeight}px`;
+  applyCanvasTransform();
+}
+
+function applyCanvasTransform() {
+  context.setTransform(
+    engine.dpr * engine.scale,
+    0,
+    0,
+    engine.dpr * engine.scale,
+    engine.dpr * engine.offsetX,
+    engine.dpr * engine.offsetY
+  );
+}
+
+function clearCanvas() {
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#03070a";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.restore();
+  applyCanvasTransform();
+}
+
+function screenIdForState(gameState) {
+  return {
+    [GAME_STATE.MENU]: "mainMenu",
+    [GAME_STATE.LEVEL_SELECT]: "levelSelection",
+    [GAME_STATE.INSTRUCTIONS]: "instructionsScreen",
+    [GAME_STATE.PLAYING]: "gameplay",
+    [GAME_STATE.PAUSED]: "pauseMenu",
+    [GAME_STATE.LEVEL_COMPLETE]: "levelComplete",
+    [GAME_STATE.GAME_OVER]: "gameOver"
+  }[gameState];
+}
+
+function setGameState(nextState) {
+  if (nextState !== engine.state) engine.previousState = engine.state;
+  engine.state = nextState;
+  const screenId = screenIdForState(nextState);
   screens.forEach((screen) => {
     const isActive = screen.id === screenId;
     screen.classList.toggle("active", isActive);
@@ -143,28 +96,224 @@ function showScreen(screenId) {
 }
 
 function startLevel(level) {
-  activeLevel = Number(level);
-  document.getElementById("currentLevel").textContent = String(activeLevel);
+  engine.activeLevel = Number(level);
+  engine.elapsed = 0;
+  engine.lastTimestamp = 0;
+  document.getElementById("currentLevel").textContent = String(engine.activeLevel);
   document.getElementById("voltageWarning").textContent =
-    activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
-  showScreen("gameplay");
+    engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
+  setGameState(GAME_STATE.PLAYING);
+}
+
+function pauseOrResume() {
+  if (engine.state === GAME_STATE.PLAYING) {
+    setGameState(GAME_STATE.PAUSED);
+  } else if (engine.state === GAME_STATE.PAUSED) {
+    setGameState(GAME_STATE.PLAYING);
+  }
+}
+
+function update(deltaTime) {
+  if (engine.state !== GAME_STATE.PLAYING) return;
+  engine.elapsed += deltaTime;
+
+  const direction = (engine.keys.right ? 1 : 0) - (engine.keys.left ? 1 : 0);
+  if (direction !== 0) {
+    engine.pointer.x = Math.max(180, Math.min(1420, engine.pointer.x + direction * 220 * deltaTime));
+  }
+}
+
+function drawSubstation(time) {
+  const background = context.createRadialGradient(1180, 420, 20, 1180, 420, 760);
+  background.addColorStop(0, "#18343b");
+  background.addColorStop(0.38, "#0b2027");
+  background.addColorStop(1, "#03070a");
+  context.fillStyle = background;
+  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  context.save();
+  context.translate(1180, 430);
+  context.rotate(time * 0.00006);
+  context.strokeStyle = "rgba(105,239,255,.16)";
+  context.lineWidth = 2;
+  for (let ring = 1; ring <= 5; ring += 1) {
+    context.beginPath();
+    context.arc(0, 0, ring * 72, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.restore();
+
+  drawRelayTrench(time);
+  drawConduit(time);
+  drawPlatforms();
+  drawPendulumPlaceholder();
+  drawSpotlight(time);
+  drawGlowEffects(time);
+  drawCanvasHud();
+}
+
+function drawRelayTrench(time) {
+  context.fillStyle = "#080f14";
+  context.fillRect(0, 650, LOGICAL_WIDTH, 250);
+  context.strokeStyle = "rgba(105,239,255,.10)";
+  context.lineWidth = 1;
+  for (let x = -900; x < LOGICAL_WIDTH * 2; x += 90) {
+    context.beginPath();
+    context.moveTo(960 + (x - 960) * 0.18, 650);
+    context.lineTo(x, LOGICAL_HEIGHT);
+    context.stroke();
+  }
+  for (let y = 650; y < LOGICAL_HEIGHT; y += 46) {
+    context.beginPath();
+    context.moveTo(0, y + Math.sin(time * 0.001 + y) * 0.5);
+    context.lineTo(LOGICAL_WIDTH, y);
+    context.stroke();
+  }
+}
+
+function drawConduit(time) {
+  context.save();
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(350, 735);
+  context.bezierCurveTo(620, 650, 890, 220, 1370, 250);
+  context.strokeStyle = "rgba(105,239,255,.16)";
+  context.lineWidth = 28;
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(350, 735);
+  context.bezierCurveTo(620, 650, 890, 220, 1370, 250);
+  context.strokeStyle = "#69efff";
+  context.shadowColor = "#69efff";
+  context.shadowBlur = 18 + Math.sin(time * 0.004) * 5;
+  context.lineWidth = 4;
+  context.stroke();
+  context.restore();
+}
+
+function drawPlatforms() {
+  const metal = context.createLinearGradient(0, 0, 0, 40);
+  metal.addColorStop(0, "#9aabb1");
+  metal.addColorStop(0.18, "#273940");
+  metal.addColorStop(1, "#091116");
+  context.fillStyle = metal;
+  context.strokeStyle = "rgba(105,239,255,.38)";
+  context.lineWidth = 2;
+  for (let i = 0; i < 5; i += 1) {
+    const x = 390 + i * 210;
+    const y = 700 - i * 82;
+    context.fillRect(x - 78, y - 10, 156, 22);
+    context.strokeRect(x - 78, y - 10, 156, 22);
+  }
+}
+
+function drawPendulumPlaceholder() {
+  const x = engine.pointer.x;
+  const y = 480;
+  context.save();
+  context.strokeStyle = "rgba(153,170,176,.7)";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(800, 180);
+  context.lineTo(x, y);
+  context.stroke();
+  context.fillStyle = "#ff9b36";
+  context.shadowColor = "#ff9b36";
+  context.shadowBlur = 18;
+  context.beginPath();
+  context.arc(x, y, 34, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawSpotlight(time) {
+  context.save();
+  context.translate(1180, 430);
+  context.rotate(time * 0.00018);
+  const beam = context.createLinearGradient(0, 0, 430, 0);
+  beam.addColorStop(0, "rgba(216,251,255,.24)");
+  beam.addColorStop(1, "rgba(216,251,255,0)");
+  context.fillStyle = beam;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(430, -90);
+  context.lineTo(430, 90);
+  context.closePath();
+  context.fill();
+  context.restore();
+}
+
+function drawGlowEffects(time) {
+  context.save();
+  context.globalAlpha = 0.35 + Math.sin(time * 0.005) * 0.12;
+  context.strokeStyle = "#168cff";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(80, 150);
+  context.lineTo(340, 150);
+  context.lineTo(390, 110);
+  context.stroke();
+  context.restore();
+}
+
+function drawCanvasHud() {
+  context.fillStyle = "rgba(5,14,19,.82)";
+  context.fillRect(24, 24, 280, 92);
+  context.strokeStyle = "rgba(105,239,255,.35)";
+  context.strokeRect(24, 24, 280, 92);
+  context.fillStyle = "#d8fbff";
+  context.font = "20px Consolas";
+  context.fillText(`LEVEL ${engine.activeLevel}`, 48, 58);
+  context.fillStyle = "#69efff";
+  context.font = "16px Consolas";
+  context.fillText(`TIME ${engine.elapsed.toFixed(1)}s`, 48, 91);
+}
+
+function render(timestamp) {
+  clearCanvas();
+  drawSubstation(timestamp);
+
+  if (engine.state === GAME_STATE.PAUSED) {
+    context.fillStyle = "rgba(2,5,8,.28)";
+    context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  }
+}
+
+function gameLoop(timestamp) {
+  if (!engine.lastTimestamp) engine.lastTimestamp = timestamp;
+  const deltaTime = Math.min((timestamp - engine.lastTimestamp) / 1000, 0.05);
+  engine.lastTimestamp = timestamp;
+  update(deltaTime);
+  render(timestamp);
+  engine.animationFrame = window.requestAnimationFrame(gameLoop);
+}
+
+function showDialog(kicker, title, content) {
+  document.getElementById("dialogKicker").textContent = kicker;
+  document.getElementById("dialogTitle").textContent = title;
+  document.getElementById("dialogContent").innerHTML = content;
+  if (typeof dialog.showModal === "function") dialog.showModal();
 }
 
 document.querySelectorAll("[data-action]").forEach((button) => {
   button.addEventListener("click", () => {
     const action = button.dataset.action;
-    if (action === "play") {
-      startLevel(1);
-    } else if (action === "levels") {
-      showScreen("levelSelection");
-    } else if (action === "instructions") {
-      showScreen("instructionsScreen");
-    }
+    if (action === "play" || action === "levels") setGameState(GAME_STATE.LEVEL_SELECT);
+    if (action === "instructions") setGameState(GAME_STATE.INSTRUCTIONS);
   });
 });
 
 document.querySelectorAll("[data-screen]").forEach((button) => {
-  button.addEventListener("click", () => showScreen(button.dataset.screen));
+  button.addEventListener("click", () => {
+    const screenId = button.dataset.screen;
+    const state = {
+      mainMenu: GAME_STATE.MENU,
+      levelSelection: GAME_STATE.LEVEL_SELECT,
+      instructionsScreen: GAME_STATE.INSTRUCTIONS
+    }[screenId];
+    if (state) setGameState(state);
+  });
 });
 
 document.querySelectorAll("[data-start-level]").forEach((button) => {
@@ -172,26 +321,66 @@ document.querySelectorAll("[data-start-level]").forEach((button) => {
 });
 
 document.querySelectorAll("[data-resume-game]").forEach((button) => {
-  button.addEventListener("click", () => showScreen("gameplay"));
+  button.addEventListener("click", () => setGameState(GAME_STATE.PLAYING));
 });
 
 document.querySelectorAll("[data-restart-game]").forEach((button) => {
-  button.addEventListener("click", () => startLevel(activeLevel));
+  button.addEventListener("click", () => startLevel(engine.activeLevel));
 });
 
-document.getElementById("pauseButton").addEventListener("click", () => showScreen("pauseMenu"));
+document.getElementById("pauseButton").addEventListener("click", pauseOrResume);
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (engine.state === GAME_STATE.PLAYING || engine.state === GAME_STATE.PAUSED) pauseOrResume();
+  } else if (event.key === "a" || event.key === "A" || event.key === "ArrowLeft") {
+    engine.keys.left = true;
+  } else if (event.key === "d" || event.key === "D" || event.key === "ArrowRight") {
+    engine.keys.right = true;
+  } else if (event.code === "Space") {
+    engine.keys.confirm = true;
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  if (event.key === "a" || event.key === "A" || event.key === "ArrowLeft") engine.keys.left = false;
+  if (event.key === "d" || event.key === "D" || event.key === "ArrowRight") engine.keys.right = false;
+  if (event.code === "Space") engine.keys.confirm = false;
+});
+
+function pointerToLogical(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left - engine.offsetX) / engine.scale,
+    y: (event.clientY - rect.top - engine.offsetY) / engine.scale
+  };
+}
+
+canvas.addEventListener("pointermove", (event) => {
+  const point = pointerToLogical(event);
+  engine.pointer.x = point.x;
+  engine.pointer.y = point.y;
+});
+
+canvas.addEventListener("pointerdown", (event) => {
+  const point = pointerToLogical(event);
+  engine.pointer.down = true;
+  engine.pointer.dragging = true;
+  engine.pointer.x = point.x;
+  engine.pointer.y = point.y;
+});
+
+window.addEventListener("pointerup", () => {
+  engine.pointer.down = false;
+  engine.pointer.dragging = false;
+});
 
 document.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (event) => {
   if (event.target === dialog) dialog.close();
 });
 
-window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && document.getElementById("gameplay").classList.contains("active")) {
-    showScreen("pauseMenu");
-  }
-});
-
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
-window.requestAnimationFrame(gameLoop);
+setGameState(GAME_STATE.MENU);
+if (!engine.animationFrame) engine.animationFrame = window.requestAnimationFrame(gameLoop);
