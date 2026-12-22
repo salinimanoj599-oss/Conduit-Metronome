@@ -55,17 +55,21 @@ class PendulumWeight {
 }
 
 class PlatformCadence {
-  constructor(id, label, x, y, period, offset = 0) {
+  constructor(id, label, x, y, period, targetTempo, offset = 0, levelTwoTargetTempo = targetTempo) {
     this.id = id;
     this.label = label;
     this.x = x;
     this.y = y;
     this.period = period;
     this.targetCadence = period;
+    this.targetTempo = targetTempo;
+    this.levelOneTargetTempo = targetTempo;
+    this.levelTwoTargetTempo = levelTwoTargetTempo;
     this.offset = offset;
     this.elapsed = offset;
     this.phase = 0;
     this.state = "inactive";
+    this.matchStatus = "OUT OF SYNC";
   }
 
   reset() {
@@ -85,13 +89,48 @@ class PlatformCadence {
   }
 }
 
+class TempoMatcher {
+  constructor(minTempo, maxTempo) {
+    this.minTempo = minTempo;
+    this.maxTempo = maxTempo;
+    this.effectiveTempo = minTempo;
+  }
+
+  update(normalizedPosition, platforms) {
+    this.effectiveTempo = this.minTempo + normalizedPosition * (this.maxTempo - this.minTempo);
+    for (const platform of platforms) {
+      const difference = Math.abs(this.effectiveTempo - platform.targetTempo);
+      const previous = platform.matchStatus;
+
+      if (previous === "SYNCHRONIZED") {
+        if (difference <= 5) platform.matchStatus = "SYNCHRONIZED";
+        else if (difference <= 12) platform.matchStatus = "NEAR MATCH";
+        else platform.matchStatus = "OUT OF SYNC";
+      } else if (previous === "NEAR MATCH") {
+        if (difference <= 3) platform.matchStatus = "SYNCHRONIZED";
+        else if (difference <= 12) platform.matchStatus = "NEAR MATCH";
+        else platform.matchStatus = "OUT OF SYNC";
+      } else {
+        if (difference <= 3) platform.matchStatus = "SYNCHRONIZED";
+        else if (difference <= 10) platform.matchStatus = "NEAR MATCH";
+        else platform.matchStatus = "OUT OF SYNC";
+      }
+    }
+  }
+}
+
 const platformCadences = [
-  new PlatformCadence("p1", "A", 390, 700, 1.8, 0),
-  new PlatformCadence("p2", "B", 600, 618, 2.2, 0.35),
-  new PlatformCadence("p3", "C", 810, 536, 1.45, 0.7),
-  new PlatformCadence("p4", "D", 1020, 454, 2.6, 1.1),
-  new PlatformCadence("p5", "E", 1230, 372, 1.65, 0.2)
+  new PlatformCadence("p1", "A", 390, 700, 1.8, 76, 0, 96),
+  new PlatformCadence("p2", "B", 600, 618, 2.2, 92, 0.35, 112),
+  new PlatformCadence("p3", "C", 810, 536, 1.45, 108, 0.7, 128),
+  new PlatformCadence("p4", "D", 1020, 454, 2.6, 124, 1.1, 144),
+  new PlatformCadence("p5", "E", 1230, 372, 1.65, 140, 0.2, 154)
 ];
+
+const LEVEL_TEMPO_RANGES = Object.freeze({
+  1: Object.freeze({ min: 70, max: 146 }),
+  2: Object.freeze({ min: 88, max: 158 })
+});
 
 const engine = {
   state: GAME_STATE.MENU,
@@ -115,6 +154,7 @@ const engine = {
     METRONOME_RAIL.center
   ),
   platforms: platformCadences,
+  tempoMatcher: new TempoMatcher(LEVEL_TEMPO_RANGES[1].min, LEVEL_TEMPO_RANGES[1].max),
   confirmFlashUntil: 0
 };
 
@@ -196,7 +236,16 @@ function startLevel(level) {
   engine.lastTimestamp = 0;
   engine.pendulumWeight.reset();
   engine.pendulumWeight.setTarget(METRONOME_RAIL.center);
-  for (const platform of engine.platforms) platform.reset();
+  const range = LEVEL_TEMPO_RANGES[engine.activeLevel] || LEVEL_TEMPO_RANGES[1];
+  engine.tempoMatcher.minTempo = range.min;
+  engine.tempoMatcher.maxTempo = range.max;
+  for (const platform of engine.platforms) {
+    platform.reset();
+    platform.targetTempo = engine.activeLevel === 2
+      ? platform.levelTwoTargetTempo
+      : platform.levelOneTargetTempo;
+    platform.matchStatus = "OUT OF SYNC";
+  }
   document.getElementById("currentLevel").textContent = String(engine.activeLevel);
   document.getElementById("voltageWarning").textContent =
     engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
@@ -225,6 +274,7 @@ function update(deltaTime) {
     }
   }
   engine.pendulumWeight.update(deltaTime);
+  engine.tempoMatcher.update(engine.pendulumWeight.normalizedPosition, engine.platforms);
   const weightElement = document.getElementById("weightPosition");
   if (weightElement) {
     const normalized = engine.pendulumWeight.normalizedPosition;
@@ -234,6 +284,14 @@ function update(deltaTime) {
       Math.abs(normalized - 0.5) < 0.08 ? "ALIGNED" :
       normalized < 0.5 ? "LEFT" : "RIGHT";
   }
+  const tempoElement = document.getElementById("currentTempo");
+  if (tempoElement) tempoElement.textContent = `${Math.round(engine.tempoMatcher.effectiveTempo)} BPM`;
+  const nearestPlatform = engine.platforms.reduce((nearest, platform) =>
+    Math.abs(platform.targetTempo - engine.tempoMatcher.effectiveTempo) <
+    Math.abs(nearest.targetTempo - engine.tempoMatcher.effectiveTempo) ? platform : nearest
+  );
+  const targetElement = document.getElementById("targetCadence");
+  if (targetElement) targetElement.textContent = `${nearestPlatform.label} // ${nearestPlatform.targetTempo}`;
 
 }
 
@@ -472,6 +530,8 @@ function drawPlatforms(time) {
     const pulse = 0.5 + Math.sin(platform.phase * Math.PI * 2) * 0.5;
     const isActive = platform.state === "active";
     const isSynchronized = platform.state === "synchronized";
+    const tempoMatched = platform.matchStatus === "SYNCHRONIZED";
+    const tempoNear = platform.matchStatus === "NEAR MATCH";
     const body = context.createLinearGradient(platform.x, platform.y - 12, platform.x, platform.y + 12);
     body.addColorStop(0, "#9aabb1");
     body.addColorStop(0.18, "#273940");
@@ -479,14 +539,14 @@ function drawPlatforms(time) {
 
     context.save();
     context.fillStyle = body;
-    context.strokeStyle = isSynchronized ? "#d8fbff" : isActive ? "#168cff" : "rgba(105,239,255,.38)";
-    context.lineWidth = isSynchronized ? 4 : 2;
-    context.shadowColor = isSynchronized ? "#d8fbff" : isActive ? "#168cff" : "#69efff";
-    context.shadowBlur = isSynchronized ? 24 : isActive ? 16 + pulse * 8 : 5;
+    context.strokeStyle = tempoMatched ? "#69ffb5" : tempoNear ? "#ffca66" : "#d86666";
+    context.lineWidth = tempoMatched ? 4 : 2;
+    context.shadowColor = tempoMatched ? "#69ffb5" : tempoNear ? "#ffca66" : "#d86666";
+    context.shadowBlur = tempoMatched ? 24 : tempoNear ? 16 + pulse * 8 : 6;
     context.fillRect(platform.x - 78, platform.y - 10, 156, 22);
     context.strokeRect(platform.x - 78, platform.y - 10, 156, 22);
 
-    context.fillStyle = isSynchronized ? "#d8fbff" : isActive ? "#168cff" : "rgba(105,239,255,.18)";
+    context.fillStyle = tempoMatched ? "#69ffb5" : tempoNear ? "#ffca66" : "rgba(216,102,102,.55)";
     context.beginPath();
     context.arc(platform.x - 50, platform.y + 1, 5 + (isActive ? pulse * 3 : 0), 0, Math.PI * 2);
     context.fill();
@@ -500,6 +560,11 @@ function drawPlatforms(time) {
     context.fillText(platform.label, platform.x - 5, platform.y - 18);
     context.fillStyle = "rgba(216,251,255,.65)";
     context.fillText(`${platform.phase.toFixed(2)} ${platform.state}`, platform.x - 38, platform.y + 38);
+    context.fillStyle = tempoMatched ? "#69ffb5" : tempoNear ? "#ffca66" : "#d86666";
+    context.font = "12px Consolas";
+    context.fillText(platform.matchStatus, platform.x - 55, platform.y + 58);
+    context.fillStyle = "rgba(216,251,255,.72)";
+    context.fillText(`${platform.targetTempo} BPM`, platform.x - 28, platform.y - 32);
     context.restore();
   }
 }
