@@ -1,23 +1,52 @@
 # Conduit Metronome
 
-**Game ID:** G1622  
-**Phase:** 1/20 - Project Setup
+Conduit Metronome (Game ID: G1622) is a 2D futuristic electrical substation strategy and rhythm game built with HTML5 Canvas, CSS3, and vanilla JavaScript.
 
-A futuristic 2D electrical substation strategy game foundation built with HTML5, CSS3, vanilla JavaScript, and HTML5 Canvas.
+## Genre
 
-## Run
+Rhythm-based 2D strategy.
 
-Open `index.html` directly, or serve the project from its folder:
+## Core gameplay
 
-```text
-python -m http.server 8000
-```
+Slide a pendulum weight along a plasma-conduit metronome rail, match platform cadences and target tempos, manage restricted spotlight visibility, and avoid active voltage surges.
 
-Then visit `http://localhost:8000`.
+## Main features
 
-## Current scope
+- Responsive Canvas substation environment
+- Pendulum weight with keyboard, mouse, and touch dragging
+- Platform cadence and movement systems
+- Tempo matching with near-match and synchronized feedback
+- Rotating spotlight visibility cone
+- Timed voltage surge warnings, arcs, and danger zones
+- Collision response, health, cooldown, and recovery
+- Level 1 tutorial and Level 2 finale
+- Pause, restart, win, loss, and level-transition flows
+- Futuristic HUD with timer and synchronization progress
 
-The project contains the Conduit Metronome gameplay foundation through Phase 18, including menus, responsive Canvas rendering, pendulum controls, cadence and tempo systems, platform movement, spotlight visibility, voltage surges, collision handling, Level 1/2 progression, HUD, and result states.
+## Level 1: Rhythm Training
+
+Learn rail movement and tempo matching in a simplified, surge-free tutorial. Synchronize the required platform and confirm the alignment to complete the level.
+
+## Level 2: Voltage Finale
+
+Manage shifting tempos, moving platforms, rotating restricted visibility, timed electrical surges, and collision hazards. Synchronize the required finale platforms to win.
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Slide weight left | A or Left Arrow |
+| Slide weight right | D or Right Arrow |
+| Drag weight | Mouse or supported touch drag |
+| Confirm alignment | Space |
+| Pause/resume | ESC |
+
+## Technologies
+
+- HTML5
+- CSS3
+- Vanilla JavaScript
+- HTML5 Canvas
 
 ## Project structure
 
@@ -30,4 +59,24 @@ assets/
   images/
   audio/
 ```
-# Conduit-Metronome
+
+## Run locally
+
+From the project directory:
+
+```text
+python -m http.server 8000
+```
+
+Open `http://localhost:8000` in a browser.
+
+## Objectives and outcomes
+
+- **Level 1:** complete the tutorial synchronization objective.
+- **Level 2:** synchronize all configured finale platforms.
+- **Game over:** voltage contacts reduce health to zero.
+- Restart resets the current level timer, weight, platforms, cadence, surges, collision state, synchronization progress, and health.
+
+## Testing summary
+
+Static checks performed during final development include JavaScript syntax validation, Git whitespace/diff checks, local HTTP serving, and browser startup smoke tests. Automated end-to-end gameplay completion across all states and the full viewport matrix was not available in the final browser session. See each phase commit and the final report for phase-specific testing status.

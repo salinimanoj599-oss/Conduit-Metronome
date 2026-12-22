@@ -1631,14 +1631,14 @@ function pointerToLogical(event) {
 }
 
 function metronomeWeightScreenX() {
-  const trackLeft = 410;
-  const trackRight = 1190;
+  const trackLeft = 500;
+  const trackRight = 1100;
   return trackLeft + engine.pendulumWeight.normalizedPosition * (trackRight - trackLeft);
 }
 
 function railXToWeightPosition(screenX) {
-  const trackLeft = 410;
-  const trackRight = 1190;
+  const trackLeft = 500;
+  const trackRight = 1100;
   const normalized = Math.max(0, Math.min(1, (screenX - trackLeft) / (trackRight - trackLeft)));
   return METRONOME_RAIL.left +
     normalized * (METRONOME_RAIL.right - METRONOME_RAIL.left);
