@@ -54,6 +54,45 @@ class PendulumWeight {
   }
 }
 
+class PlatformCadence {
+  constructor(id, label, x, y, period, offset = 0) {
+    this.id = id;
+    this.label = label;
+    this.x = x;
+    this.y = y;
+    this.period = period;
+    this.targetCadence = period;
+    this.offset = offset;
+    this.elapsed = offset;
+    this.phase = 0;
+    this.state = "inactive";
+  }
+
+  reset() {
+    this.elapsed = this.offset;
+  }
+
+  update(deltaTime) {
+    this.elapsed += deltaTime;
+    this.phase = (this.elapsed % this.period) / this.period;
+    if (this.phase < 0.12) {
+      this.state = "synchronized";
+    } else if (this.phase < 0.68) {
+      this.state = "active";
+    } else {
+      this.state = "inactive";
+    }
+  }
+}
+
+const platformCadences = [
+  new PlatformCadence("p1", "A", 390, 700, 1.8, 0),
+  new PlatformCadence("p2", "B", 600, 618, 2.2, 0.35),
+  new PlatformCadence("p3", "C", 810, 536, 1.45, 0.7),
+  new PlatformCadence("p4", "D", 1020, 454, 2.6, 1.1),
+  new PlatformCadence("p5", "E", 1230, 372, 1.65, 0.2)
+];
+
 const engine = {
   state: GAME_STATE.MENU,
   previousState: null,
@@ -75,6 +114,7 @@ const engine = {
     METRONOME_RAIL.left + (METRONOME_RAIL.right - METRONOME_RAIL.left) * 0.28,
     METRONOME_RAIL.center
   ),
+  platforms: platformCadences,
   confirmFlashUntil: 0
 };
 
@@ -156,6 +196,7 @@ function startLevel(level) {
   engine.lastTimestamp = 0;
   engine.pendulumWeight.reset();
   engine.pendulumWeight.setTarget(METRONOME_RAIL.center);
+  for (const platform of engine.platforms) platform.reset();
   document.getElementById("currentLevel").textContent = String(engine.activeLevel);
   document.getElementById("voltageWarning").textContent =
     engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
@@ -173,6 +214,7 @@ function pauseOrResume() {
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
+  for (const platform of engine.platforms) platform.update(deltaTime);
 
   if (!engine.pointer.dragging) {
     const direction = (engine.keys.right ? 1 : 0) - (engine.keys.left ? 1 : 0);
@@ -224,7 +266,7 @@ function drawSubstation(time) {
   drawEnvironmentForeground(time);
   drawRelayTrench(time);
   drawConduit(time);
-  drawPlatforms();
+  drawPlatforms(time);
   drawMetronomeAssemblies(time);
   drawSpotlight(time);
   drawGlowEffects(time);
@@ -425,19 +467,40 @@ function drawConduit(time) {
   context.restore();
 }
 
-function drawPlatforms() {
-  const metal = context.createLinearGradient(0, 0, 0, 40);
-  metal.addColorStop(0, "#9aabb1");
-  metal.addColorStop(0.18, "#273940");
-  metal.addColorStop(1, "#091116");
-  context.fillStyle = metal;
-  context.strokeStyle = "rgba(105,239,255,.38)";
-  context.lineWidth = 2;
-  for (let i = 0; i < 5; i += 1) {
-    const x = 390 + i * 210;
-    const y = 700 - i * 82;
-    context.fillRect(x - 78, y - 10, 156, 22);
-    context.strokeRect(x - 78, y - 10, 156, 22);
+function drawPlatforms(time) {
+  for (const platform of engine.platforms) {
+    const pulse = 0.5 + Math.sin(platform.phase * Math.PI * 2) * 0.5;
+    const isActive = platform.state === "active";
+    const isSynchronized = platform.state === "synchronized";
+    const body = context.createLinearGradient(platform.x, platform.y - 12, platform.x, platform.y + 12);
+    body.addColorStop(0, "#9aabb1");
+    body.addColorStop(0.18, "#273940");
+    body.addColorStop(1, "#091116");
+
+    context.save();
+    context.fillStyle = body;
+    context.strokeStyle = isSynchronized ? "#d8fbff" : isActive ? "#168cff" : "rgba(105,239,255,.38)";
+    context.lineWidth = isSynchronized ? 4 : 2;
+    context.shadowColor = isSynchronized ? "#d8fbff" : isActive ? "#168cff" : "#69efff";
+    context.shadowBlur = isSynchronized ? 24 : isActive ? 16 + pulse * 8 : 5;
+    context.fillRect(platform.x - 78, platform.y - 10, 156, 22);
+    context.strokeRect(platform.x - 78, platform.y - 10, 156, 22);
+
+    context.fillStyle = isSynchronized ? "#d8fbff" : isActive ? "#168cff" : "rgba(105,239,255,.18)";
+    context.beginPath();
+    context.arc(platform.x - 50, platform.y + 1, 5 + (isActive ? pulse * 3 : 0), 0, Math.PI * 2);
+    context.fill();
+    context.beginPath();
+    context.arc(platform.x + 50, platform.y + 1, 5 + (isSynchronized ? pulse * 3 : 0), 0, Math.PI * 2);
+    context.fill();
+
+    context.shadowBlur = 0;
+    context.fillStyle = "#bfcfd3";
+    context.font = "11px Consolas";
+    context.fillText(platform.label, platform.x - 5, platform.y - 18);
+    context.fillStyle = "rgba(216,251,255,.65)";
+    context.fillText(`${platform.phase.toFixed(2)} ${platform.state}`, platform.x - 38, platform.y + 38);
+    context.restore();
   }
 }
 
@@ -685,15 +748,17 @@ function drawGlowEffects(time) {
 
 function drawCanvasHud() {
   context.fillStyle = "rgba(5,14,19,.82)";
-  context.fillRect(24, 24, 280, 92);
+  context.fillRect(24, 24, 280, 126);
   context.strokeStyle = "rgba(105,239,255,.35)";
-  context.strokeRect(24, 24, 280, 92);
+  context.strokeRect(24, 24, 280, 126);
   context.fillStyle = "#d8fbff";
   context.font = "20px Consolas";
   context.fillText(`LEVEL ${engine.activeLevel}`, 48, 58);
   context.fillStyle = "#69efff";
   context.font = "16px Consolas";
   context.fillText(`TIME ${engine.elapsed.toFixed(1)}s`, 48, 91);
+  context.fillStyle = "#168cff";
+  context.fillText("CADENCE", 48, 116);
 }
 
 function render(timestamp) {
