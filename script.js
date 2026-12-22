@@ -18,6 +18,32 @@ const LOGICAL_WIDTH = 1600;
 const LOGICAL_HEIGHT = 900;
 const METRONOME_RAIL = Object.freeze({ left: 500, right: 1100, center: 800 });
 
+class GameTimer {
+  constructor() {
+    this.elapsed = 0;
+  }
+
+  reset() {
+    this.elapsed = 0;
+  }
+
+  update(deltaTime) {
+    this.elapsed += deltaTime;
+  }
+
+  format() {
+    const totalSeconds = Math.floor(this.elapsed);
+    const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+    const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+    return `${minutes}:${seconds}`;
+  }
+}
+
+const levelTimers = {
+  1: new GameTimer(),
+  2: new GameTimer()
+};
+
 class SpotlightVisibility {
   constructor(originX, originY, range, halfAngle, rotationSpeed) {
     this.originX = originX;
@@ -444,6 +470,7 @@ function startLevel(level) {
   engine.activeLevel = Number(level);
   engine.elapsed = 0;
   engine.lastTimestamp = 0;
+  levelTimers[engine.activeLevel].reset();
   engine.tutorial.active = engine.activeLevel === 1;
   engine.tutorial.step = 0;
   engine.tutorial.syncSeconds = 0;
@@ -480,6 +507,11 @@ function startLevel(level) {
   showTutorialStep();
   showLevelTwoIntroduction();
   document.getElementById("currentLevel").textContent = String(engine.activeLevel);
+  document.getElementById("levelName").textContent =
+    engine.activeLevel === 1 ? "LEVEL 1 // RHYTHM TRAINING" : "LEVEL 2 // VOLTAGE FINALE";
+  document.getElementById("gameStatus").textContent =
+    engine.levelTwo.introductionOpen ? "INTRODUCTION" : "PLAYING";
+  document.getElementById("timer").textContent = levelTimers[engine.activeLevel].format();
   document.getElementById("voltageWarning").textContent =
     engine.activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL // TUTORIAL";
   setGameState(GAME_STATE.PLAYING);
@@ -545,6 +577,10 @@ function showTutorialStep() {
 function update(deltaTime) {
   if (engine.state !== GAME_STATE.PLAYING) return;
   engine.elapsed += deltaTime;
+  levelTimers[engine.activeLevel].update(deltaTime);
+  document.getElementById("timer").textContent = levelTimers[engine.activeLevel].format();
+  document.getElementById("gameStatus").textContent =
+    engine.activeLevel === 2 && engine.levelTwo.introductionOpen ? "INTRODUCTION" : "PLAYING";
   if (engine.activeLevel === 2 && engine.levelTwo.active) {
     engine.levelTwo.tempoShiftElapsed += deltaTime;
     const shift = Math.round(Math.sin(engine.levelTwo.tempoShiftElapsed * 0.22) * 4);
@@ -615,6 +651,40 @@ function update(deltaTime) {
   );
   const targetElement = document.getElementById("targetCadence");
   if (targetElement) targetElement.textContent = `${nearestPlatform.label} // ${nearestPlatform.targetTempo}`;
+
+  const synchronizedPlatforms = engine.platforms.filter((platform) =>
+    platform.matchStatus === "SYNCHRONIZED"
+  ).length;
+  const requiredPlatforms = engine.activeLevel === 1 ? 1 : 3;
+  document.getElementById("syncProgress").textContent =
+    `${Math.min(synchronizedPlatforms, requiredPlatforms)} / ${requiredPlatforms}`;
+
+  let pendulumStatus = "OUT OF SYNC";
+  if (nearestPlatform.matchStatus === "SYNCHRONIZED") pendulumStatus = "SYNCHRONIZED";
+  else if (nearestPlatform.matchStatus === "NEAR MATCH") pendulumStatus = "NEAR MATCH";
+  const pendulumStatusElement = document.getElementById("pendulumStatus");
+  pendulumStatusElement.textContent = pendulumStatus;
+  pendulumStatusElement.dataset.status =
+    pendulumStatus === "SYNCHRONIZED" ? "synced" :
+    pendulumStatus === "NEAR MATCH" ? "near" : "out";
+
+  const warning = document.getElementById("surgeHudWarning");
+  const countdown = document.getElementById("surgeCountdown");
+  if (engine.activeLevel === 2) {
+    const warningSurge = engine.surges.find((surge) => surge.phase === "warning");
+    const activeSurge = engine.surges.find((surge) => surge.phase === "active");
+    if (warningSurge) {
+      warning.hidden = false;
+      countdown.textContent = "ARMING";
+    } else if (activeSurge) {
+      warning.hidden = false;
+      countdown.textContent = "ACTIVE";
+    } else {
+      warning.hidden = true;
+    }
+  } else {
+    warning.hidden = true;
+  }
 
   if (engine.activeLevel === 1 && engine.tutorial.active && !engine.tutorial.completed) {
     const platformC = engine.platforms.find((platform) => platform.id === "p3");

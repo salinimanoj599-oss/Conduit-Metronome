@@ -108,12 +108,16 @@
           <h2 id="gameplayTitle">Conduit Metronome</h2>
         </div>
         <dl class="hud-stats">
-          <div><dt>Level</dt><dd id="currentLevel">1</dd></div>
+          <div><dt>Level</dt><dd id="levelName">LEVEL 1 // RHYTHM TRAINING</dd></div>
+          <span id="currentLevel" hidden>1</span>
           <div><dt>Score</dt><dd id="score">0000</dd></div>
           <div><dt>Timer</dt><dd id="timer">00:00</dd></div>
           <div><dt>Tempo</dt><dd id="currentTempo">-- BPM</dd></div>
           <div><dt>Target Cadence</dt><dd id="targetCadence">--</dd></div>
           <div><dt>Weight Position</dt><dd id="weightPosition">CENTER</dd></div>
+          <div><dt>Alignment</dt><dd id="pendulumStatus">OUT OF SYNC</dd></div>
+          <div><dt>Sync Progress</dt><dd id="syncProgress">0 / 1</dd></div>
+          <div><dt>Status</dt><dd id="gameStatus">READY</dd></div>
           <div><dt>Platform</dt><dd id="platformStatus">STANDBY</dd></div>
           <div><dt>Spotlight</dt><dd id="spotlightStatus">OFFLINE</dd></div>
         </dl>
@@ -122,6 +126,10 @@
 
       <div class="game-field" aria-label="Gameplay area">
         <div class="voltage-warning" id="voltageWarning" role="status">VOLTAGE NOMINAL</div>
+        <div class="surge-hud-warning" id="surgeHudWarning" role="status" hidden>
+          <span>SURGE WARNING</span>
+          <strong id="surgeCountdown">--</strong>
+        </div>
         <aside class="level-introduction" id="levelIntroduction" hidden>
           <p class="game-id">LEVEL 2 // VOLTAGE FINALE</p>
           <h3>Final Conduit Trial</h3>

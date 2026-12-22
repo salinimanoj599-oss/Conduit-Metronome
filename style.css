@@ -1056,3 +1056,43 @@ dialog {
   color: #cbdadf;
   line-height: 1.65;
 }
+
+.surge-hud-warning {
+  position: absolute;
+  z-index: 7;
+  top: 18px;
+  right: 18px;
+  min-width: 170px;
+  border: 1px solid rgba(255, 157, 61, 0.72);
+  background: rgba(20, 12, 8, 0.92);
+  color: #ffb56e;
+  text-align: center;
+  padding: 8px 12px;
+  font-family: Consolas, monospace;
+  box-shadow: 0 0 18px rgba(255, 157, 61, 0.18);
+  pointer-events: none;
+}
+
+.surge-hud-warning span,
+.surge-hud-warning strong {
+  display: block;
+}
+
+.surge-hud-warning strong {
+  color: #fff;
+  margin-top: 3px;
+  font-size: 1.1rem;
+}
+
+.hud-stats dd[data-status="synced"] {
+  color: #69ffb5;
+  text-shadow: 0 0 8px rgba(105,255,181,.32);
+}
+
+.hud-stats dd[data-status="near"] {
+  color: #ffca66;
+}
+
+.hud-stats dd[data-status="out"] {
+  color: #d86666;
+}
