@@ -10,37 +10,152 @@
 <body>
   <canvas id="gameCanvas" aria-label="Conduit Metronome game canvas"></canvas>
 
-  <main class="start-screen" id="startScreen">
-    <div class="scanline" aria-hidden="true"></div>
-    <section class="title-panel" aria-labelledby="gameTitle">
-      <p class="game-id">GAME ID // G1622</p>
-      <h1 id="gameTitle">CONDUIT<br><span>METRONOME</span></h1>
-      <div class="energy-rule" aria-hidden="true"><i></i></div>
-      <p class="tagline">Master the Rhythm. Control the Current.</p>
+  <main>
+    <section class="screen start-screen active" id="mainMenu" aria-labelledby="gameTitle">
+      <div class="scanline" aria-hidden="true"></div>
+      <div class="title-panel">
+        <p class="game-id">GAME ID // G1622</p>
+        <h1 id="gameTitle">CONDUIT<br><span>METRONOME</span></h1>
+        <div class="energy-rule" aria-hidden="true"><i></i></div>
+        <p class="tagline">Master the Rhythm. Control the Current.</p>
 
-      <nav class="menu" aria-label="Main menu">
-        <button class="menu-button primary" type="button" data-action="play">
-          <span class="button-index">01</span>
-          <span>Play</span>
-        </button>
-        <button class="menu-button" type="button" data-action="levels">
-          <span class="button-index">02</span>
-          <span>Level Selection</span>
-        </button>
-        <button class="menu-button" type="button" data-action="instructions">
-          <span class="button-index">03</span>
-          <span>Instructions</span>
-        </button>
-      </nav>
+        <nav class="menu" aria-label="Main menu">
+          <button class="menu-button primary" type="button" data-action="play">
+            <span class="button-index">01</span>
+            <span>Play</span>
+          </button>
+          <button class="menu-button" type="button" data-action="levels">
+            <span class="button-index">02</span>
+            <span>Level Selection</span>
+          </button>
+          <button class="menu-button" type="button" data-action="instructions">
+            <span class="button-index">03</span>
+            <span>Instructions</span>
+          </button>
+        </nav>
+      </div>
+
+      <aside class="status-panel" aria-label="Substation status">
+        <span class="status-dot"></span>
+        <div>
+          <small>SUBSTATION LINK</small>
+          <strong>STABLE</strong>
+        </div>
+      </aside>
     </section>
 
-    <aside class="status-panel" aria-label="Substation status">
-      <span class="status-dot"></span>
-      <div>
-        <small>SUBSTATION LINK</small>
-        <strong>STABLE</strong>
+    <section class="screen content-screen" id="levelSelection" aria-labelledby="levelSelectionTitle">
+      <header class="screen-header">
+        <div>
+          <p class="game-id">MISSION DIRECTORY // G1622</p>
+          <h2 id="levelSelectionTitle">Level Selection</h2>
+        </div>
+        <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
+      </header>
+
+      <div class="level-grid">
+        <article class="level-card">
+          <p class="level-number">LEVEL 01</p>
+          <h3>Rhythm Training</h3>
+          <ul>
+            <li>Learn pendulum weight sliding.</li>
+            <li>Practice platform cadence.</li>
+            <li>Understand tempo matching.</li>
+            <li>No active voltage surges during the tutorial.</li>
+          </ul>
+          <button class="action-button" type="button" data-start-level="1">Start Level 1</button>
+        </article>
+
+        <article class="level-card danger">
+          <p class="level-number">LEVEL 02</p>
+          <h3>Voltage Finale</h3>
+          <ul>
+            <li>Changing tempos.</li>
+            <li>Moving electrical surges.</li>
+            <li>Restricted spotlight visibility.</li>
+            <li>Advanced cadence challenges.</li>
+          </ul>
+          <button class="action-button" type="button" data-start-level="2">Start Level 2</button>
+        </article>
       </div>
-    </aside>
+    </section>
+
+    <section class="screen content-screen" id="instructionsScreen" aria-labelledby="instructionsTitle">
+      <header class="screen-header">
+        <div>
+          <p class="game-id">OPERATOR MANUAL // G1622</p>
+          <h2 id="instructionsTitle">Instructions</h2>
+        </div>
+        <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
+      </header>
+
+      <div class="instructions-panel">
+        <dl class="control-list">
+          <div><dt>A / ←</dt><dd>Slide weight left.</dd></div>
+          <div><dt>D / →</dt><dd>Slide weight right.</dd></div>
+          <div><dt>Mouse drag</dt><dd>Move pendulum weight.</dd></div>
+          <div><dt>Space</dt><dd>Activate or confirm alignment.</dd></div>
+          <div><dt>ESC</dt><dd>Pause game.</dd></div>
+        </dl>
+        <p class="objective">Balance the conduit weights, match platform cadence, and maintain control of the electrical current.</p>
+      </div>
+    </section>
+
+    <section class="screen gameplay-screen" id="gameplay" aria-labelledby="gameplayTitle">
+      <header class="game-hud">
+        <div class="hud-brand">
+          <span>G1622</span>
+          <h2 id="gameplayTitle">Conduit Metronome</h2>
+        </div>
+        <dl class="hud-stats">
+          <div><dt>Level</dt><dd id="currentLevel">1</dd></div>
+          <div><dt>Score</dt><dd id="score">0000</dd></div>
+          <div><dt>Timer</dt><dd id="timer">00:00</dd></div>
+          <div><dt>Tempo</dt><dd id="currentTempo">-- BPM</dd></div>
+          <div><dt>Target Cadence</dt><dd id="targetCadence">--</dd></div>
+          <div><dt>Weight Position</dt><dd id="weightPosition">CENTER</dd></div>
+          <div><dt>Platform</dt><dd id="platformStatus">STANDBY</dd></div>
+          <div><dt>Spotlight</dt><dd id="spotlightStatus">OFFLINE</dd></div>
+        </dl>
+        <button class="utility-button" id="pauseButton" type="button" aria-label="Pause game">Pause</button>
+      </header>
+
+      <div class="game-field" aria-label="Gameplay area">
+        <div class="voltage-warning" id="voltageWarning" role="status">VOLTAGE NOMINAL</div>
+        <div class="phase-placeholder">
+          <span>G1622 // CONDUIT ARRAY</span>
+          <p>Gameplay systems initialize in later phases.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen modal-screen" id="pauseMenu" aria-labelledby="pauseTitle">
+      <div class="modal-panel">
+        <p class="game-id">SYSTEM INTERRUPT</p>
+        <h2 id="pauseTitle">Paused</h2>
+        <button class="action-button" type="button" data-resume-game>Resume</button>
+        <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
+        <button class="utility-button" type="button" data-restart-game>Restart Level</button>
+      </div>
+    </section>
+
+    <section class="screen modal-screen" id="levelComplete" aria-labelledby="completeTitle">
+      <div class="modal-panel">
+        <p class="game-id">CONDUIT STABILIZED</p>
+        <h2 id="completeTitle">Level Complete</h2>
+        <button class="action-button" type="button" data-screen="levelSelection">Level Selection</button>
+        <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
+      </div>
+    </section>
+
+    <section class="screen modal-screen" id="gameOver" aria-labelledby="gameOverTitle">
+      <div class="modal-panel danger-panel">
+        <p class="game-id">CURRENT LOST</p>
+        <h2 id="gameOverTitle">Game Over</h2>
+        <button class="action-button" type="button" data-restart-game>Retry</button>
+        <button class="utility-button" type="button" data-screen="mainMenu">Main Menu</button>
+      </div>
+    </section>
   </main>
 
   <dialog id="infoDialog">

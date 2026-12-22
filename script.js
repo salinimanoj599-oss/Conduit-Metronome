@@ -131,34 +131,65 @@ function showDialog(kicker, title, content) {
   }
 }
 
+const screens = document.querySelectorAll(".screen");
+let activeLevel = 1;
+
+function showScreen(screenId) {
+  screens.forEach((screen) => {
+    const isActive = screen.id === screenId;
+    screen.classList.toggle("active", isActive);
+    screen.setAttribute("aria-hidden", String(!isActive));
+  });
+}
+
+function startLevel(level) {
+  activeLevel = Number(level);
+  document.getElementById("currentLevel").textContent = String(activeLevel);
+  document.getElementById("voltageWarning").textContent =
+    activeLevel === 2 ? "SURGE HAZARD // STANDBY" : "VOLTAGE NOMINAL";
+  showScreen("gameplay");
+}
+
 document.querySelectorAll("[data-action]").forEach((button) => {
   button.addEventListener("click", () => {
     const action = button.dataset.action;
     if (action === "play") {
-      showDialog(
-        "SYSTEM // G1622",
-        "Prototype Initialized",
-        "<p>Phase 1 is ready. Full rhythm and conduit gameplay will begin in a future phase.</p>"
-      );
+      startLevel(1);
     } else if (action === "levels") {
-      showDialog(
-        "MISSION DIRECTORY",
-        "Level Selection",
-        "<p><strong>Level 1 // Cadence Trial</strong><br>Platform timing and metronome control.</p><p><strong>Level 2 // Surge Protocol</strong><br>Restricted visibility and voltage hazards.</p>"
-      );
-    } else {
-      showDialog(
-        "OPERATOR MANUAL",
-        "Instructions",
-        "<p>Balance conduit metronome weights, match changing platform cadences, and navigate by spotlight while avoiding electrical surges.</p><p>Complete gameplay is not included in Phase 1.</p>"
-      );
+      showScreen("levelSelection");
+    } else if (action === "instructions") {
+      showScreen("instructionsScreen");
     }
   });
 });
 
+document.querySelectorAll("[data-screen]").forEach((button) => {
+  button.addEventListener("click", () => showScreen(button.dataset.screen));
+});
+
+document.querySelectorAll("[data-start-level]").forEach((button) => {
+  button.addEventListener("click", () => startLevel(button.dataset.startLevel));
+});
+
+document.querySelectorAll("[data-resume-game]").forEach((button) => {
+  button.addEventListener("click", () => showScreen("gameplay"));
+});
+
+document.querySelectorAll("[data-restart-game]").forEach((button) => {
+  button.addEventListener("click", () => startLevel(activeLevel));
+});
+
+document.getElementById("pauseButton").addEventListener("click", () => showScreen("pauseMenu"));
+
 document.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (event) => {
   if (event.target === dialog) dialog.close();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.getElementById("gameplay").classList.contains("active")) {
+    showScreen("pauseMenu");
+  }
 });
 
 window.addEventListener("resize", resizeCanvas);
